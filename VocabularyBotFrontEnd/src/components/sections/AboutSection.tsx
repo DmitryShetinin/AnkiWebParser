@@ -17,9 +17,9 @@ const AboutSection: React.FC = () => {
         },
         {
         
-            title: 'Интеграция с Anki',
+            title: 'Коллекция карточек',
             description:
-                'Готовые карточки автоматически отправляются в выбранную колоду Anki.'
+                'Карточки сохраняются в вашей коллекции для повторения.'
         },
         {
       
@@ -31,7 +31,7 @@ const AboutSection: React.FC = () => {
       
             title: 'Настройки',
             description:
-                'Можно настроить количество данных в карточках, параметры Anki и внешний вид карточек.'
+                'Можно настроить количество данных в карточках, внешний вид карточек.'
         }
     ];
 
@@ -55,11 +55,6 @@ const AboutSection: React.FC = () => {
             name: 'PostgreSQL',
             icon: '🐘',
             description: 'Database'
-        },
-        {
-            name: 'AnkiConnect',
-            icon: '🔗',
-            description: 'Anki integration'
         },
         {
             name: 'Merriam-Webster',
@@ -92,12 +87,12 @@ const AboutSection: React.FC = () => {
             <div style={styles.descriptionBox}>
                 <p style={styles.descriptionText}>
                     <strong>Vocabulary Bot</strong> помогает быстро превращать
-                    английские слова в готовые карточки Anki.
+                    английские слова в готовые карточки.
                 </p>
 
                 <p style={styles.descriptionSecondary}>
                     Вы вводите слово → сервис получает данные из словаря →
-                    формирует карточку → отправляет её в Anki.
+                    формирует карточку → сохраняет её в коллекции.
                 </p>
             </div>
 

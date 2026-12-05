@@ -6,19 +6,19 @@ export const styles = {
     padding: '2rem',
     backgroundColor: 'var(--surface)',
     color: 'var(--text)',
-    borderRadius: '20px',
-    boxShadow: '0 8px 30px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.02)',
+    borderRadius: '15px',
+    boxShadow: 'none',
     border: '1px solid var(--border)',
     transition: 'background 0.3s, border-color 0.3s',
   },
 
   sectionHeader: {
-   
+    display: 'flex',
     alignItems: 'center',
     gap: '1rem',
     marginBottom: '2rem',
     paddingBottom: '1.25rem',
-    borderBottom: '1px solid rgba(0, 0, 0, 0.06)',
+    borderBottom: '1px solid var(--border)',
   },
 
   sectionIcon: {
@@ -56,8 +56,8 @@ export const styles = {
     borderRadius: '16px',
     padding: '1.5rem',
     marginBottom: '2rem',
-    border: '1px solid rgba(0, 0, 0, 0.04)',
-    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.02)',
+    border: '1px solid var(--border)',
+    boxShadow: 'none',
   },
 
   descriptionText: {
@@ -94,10 +94,10 @@ export const styles = {
     gap: '1rem',
     padding: '1.25rem',
     backgroundColor: 'var(--surface)',
-    border: '1px solid rgba(0, 0, 0, 0.04)',
+    border: '1px solid var(--border)',
     borderRadius: '16px',
     transition: 'all 0.2s ease',
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
+    boxShadow: 'none',
   },
 
   featureIcon: {
@@ -132,7 +132,7 @@ export const styles = {
 
   techCard: {
     backgroundColor: 'var(--surface)',
-    border: '1px solid rgba(0, 0, 0, 0.04)',
+    border: '1px solid var(--border)',
     borderRadius: '16px',
     padding: '1rem',
     display: 'flex',

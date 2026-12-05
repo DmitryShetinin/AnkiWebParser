@@ -1,3 +1,6 @@
+using Core.Models;
+using Core.Models.Collection;
+
 namespace Core.Models.User;
 
 public sealed class User
@@ -10,9 +13,12 @@ public sealed class User
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-      public Profile Profile { get; private set; } = null!;
-    public ICollection<Core.Models.Deck> Decks { get; private set; } = new List<Core.Models.Deck>();
-    public ICollection<Core.Models.Collection.SavedCard> SavedCards { get; private set; } = new List<Core.Models.Collection.SavedCard>();
+    public Profile Profile { get; private set; } = null!;
+    public ICollection<SavedCard> SavedCards { get; private set; } = new List<SavedCard>();
+    public ICollection<Deck> Decks { get; private set; } = new List<Deck>();
+    public ICollection<CardProgress> CardProgresses { get; private set; } = new List<CardProgress>();
+    public ICollection<CardReviewHistory> CardReviewHistory { get; private set; } = new List<CardReviewHistory>();
+    public SchedulerSettings? SchedulerSettings { get; private set; }
 
     private User()
     {

@@ -30,10 +30,15 @@ public sealed class AuthController : ControllerBase
     [FromServices] LoginHandler handler,
     CancellationToken cancellationToken)
     {
-        var response = await handler.Handle(
-            command,
-            cancellationToken);
-        return Ok(response);
+        try
+        {
+            var response = await handler.Handle(command, cancellationToken);
+            return Ok(response);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized(new { message = "Invalid email or password." });
+        }
     }
 
     [Authorize]

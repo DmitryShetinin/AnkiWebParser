@@ -1,4 +1,3 @@
-using AnkiIntegration;
 using Application.Abstractions;
 using Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +14,7 @@ public static class RepositoriesExtensions
     services.AddScoped<IProfileRepository, ProfileRepository>();
     services.AddScoped<ISavedCardRepository, SavedCardRepository>();
     services.AddScoped<IDeckRepository, DeckRepository>();
+    services.AddScoped<IStudyRepository, StudyRepository>();
 
 
     return services;

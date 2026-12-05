@@ -3,22 +3,23 @@ import { CSSProperties } from 'react';
 export const styles: { [key: string]: CSSProperties } = {
   container: {
     display: 'flex',
-    zoom: 0.8,
     width: '100%',
-    height: '106.25vh',            // после масштаба 80% блок занимает 85% высоты окна
+    height: '100%',
+    minHeight: 0,
     margin: 0,
-    padding: '2rem',
+    boxSizing: 'border-box',
     backgroundColor: 'var(--surface)',
     color: 'var(--text)',
-    borderRadius: '20px',
-    boxShadow: '0 8px 30px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.02)',
+    borderRadius: '15px',
+    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
     border: '1px solid var(--border)',
     transition: 'background 0.3s, border-color 0.3s',
     overflow: 'hidden',            // предотвращает двойную прокрутку
   },
   sidebar: {
-    width: '280px',
-    minWidth: '280px',
+    width: 'min(280px, 32%)',
+    minWidth: '220px',
+    flexShrink: 0,
     backgroundColor: 'var(--surface)',
     borderRight: '1px solid var(--border)',
     display: 'flex',
@@ -93,9 +94,11 @@ export const styles: { [key: string]: CSSProperties } = {
   },
   main: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 0,
     display: 'flex',               // делаем main flex-контейнером
     flexDirection: 'column',
-    padding: '2rem',
+    padding: 'clamp(1rem, 2vw, 2rem)',
     overflow: 'hidden',            // прокрутку переносим внутрь
     backgroundColor: 'var(--bg)',
     transition: 'background 0.2s ease',
@@ -121,6 +124,8 @@ export const styles: { [key: string]: CSSProperties } = {
     display: 'flex',
     flexDirection: 'column',
     flex: 1,                      // занимает всю высоту main
+    minWidth: 0,
+    minHeight: 0,
     width: '100%',
     maxWidth: '1000px',
     margin: '0 auto',
@@ -195,12 +200,14 @@ export const styles: { [key: string]: CSSProperties } = {
   // Новый обёрточный блок для списка карточек (с прокруткой)
   cardsWrapper: {
     flex: 1,                      // растягивается на всё свободное место
+    minHeight: 0,
+    minWidth: 0,
     overflowY: 'auto',            // прокрутка, если карточек много
     width: '100%',
   },
   cardsList: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
     gap: '1rem',
     // align-items: 'stretch' — для grid это не требуется, но оставляем для ясности
   },
@@ -263,27 +270,37 @@ export const styles: { [key: string]: CSSProperties } = {
     color: 'var(--text-secondary)',
   },
   pagination: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+    alignItems: 'center',
+    gap: '0.5rem',
+    marginTop: '0.65rem',
+    paddingTop: '0.65rem',
+    borderTop: '1px solid var(--border)',
+    flexShrink: 0,
+  },
+  pageSizeControl: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.25rem',
-    marginTop: '1.5rem',
-    flexShrink: 0,               // пагинация не сжимается
+    justifySelf: 'start',
+    gap: '0.35rem',
+    color: 'var(--text-secondary)',
+    fontSize: '0.78rem',
+  },
+  pageSizeSelect: {
+    border: '1px solid var(--border)',
+    borderRadius: '7px',
+    padding: '0.38rem 0.5rem',
+    background: 'var(--surface)',
+    color: 'var(--text)',
+    font: 'inherit',
   },
   pageButton: {
     backgroundColor: 'var(--surface)',
     border: '1px solid var(--border)',
     color: 'var(--text)',
     padding: '0.4rem 0.75rem',
-    borderRadius: '6px',
+    borderRadius: '8px',
     cursor: 'pointer',
-    transition: 'background 0.2s ease, color 0.2s ease, border-color 0.2s ease',
-    fontSize: '0.85rem',
-  },
-  pageButtonActive: {
-    backgroundColor: 'var(--primary)',
-    color: 'white',
-    borderColor: 'var(--primary)',
-    cursor: 'default',
   },
 };

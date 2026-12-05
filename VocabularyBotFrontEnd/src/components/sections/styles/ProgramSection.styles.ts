@@ -3,16 +3,16 @@
 export const styles = {
   container: {
     width: '100%',
-    padding: '2rem',
+    padding: '1.25rem 0',
     boxSizing: 'border-box' as const,
-    borderRadius: '20px',
+    borderRadius: '0',
   },
   header: {
-    textAlign: 'center' as const,
-    marginBottom: '2rem',
+    textAlign: 'left' as const,
+    marginBottom: '1.25rem',
   },
   title: {
-    fontSize: '1.875rem',
+    fontSize: '1.55rem',
     fontWeight: 'bold',
     color: 'var(--text)',
     marginBottom: '0.5rem',
@@ -25,10 +25,10 @@ export const styles = {
     width: '100%',
     boxSizing: 'border-box' as const,
     backgroundColor: 'var(--surface)',
-    borderRadius: '16px',
+    borderRadius: '15px',
     boxShadow: '0 4px 16px rgba(0, 0, 0, 0.03), 0 1px 4px rgba(0, 0, 0, 0.02)',
     border: '1px solid var(--border)',
-    padding: '2rem',
+    padding: '1.25rem',
   },
   searchContainer: {
     display: 'flex',
@@ -36,9 +36,9 @@ export const styles = {
   },
   input: {
     flex: '1',
-    padding: '0.875rem 1rem',
-    border: '1px solid rgba(0, 0, 0, 0.08)',
-    borderRadius: '12px',
+    padding: '0.75rem 0.9rem',
+    border: '1px solid var(--input-border)',
+    borderRadius: '9px',
     outline: 'none',
     fontSize: '1rem',
     backgroundColor: 'var(--surface)',
@@ -48,15 +48,15 @@ export const styles = {
   hint: {
     marginTop: '1rem',
     padding: '0.75rem 1rem',
-    backgroundColor: 'rgba(59, 130, 246, 0.04)',
-    borderRadius: '12px',
+    backgroundColor: 'rgba(127, 86, 217, 0.08)',
+    borderRadius: '9px',
     fontSize: '0.875rem',
     color: 'var(--text-secondary)',
     borderLeft: '3px solid var(--primary)',
   },
   notificationsPanel: {
     backgroundColor: 'var(--surface)',
-    borderRadius: '16px',
+    borderRadius: '15px',
     boxShadow: '0 4px 16px rgba(0, 0, 0, 0.03), 0 1px 4px rgba(0, 0, 0, 0.02)',
     border: '1px solid var(--border)',
     overflow: 'hidden',
@@ -64,7 +64,7 @@ export const styles = {
   },
   panelHeader: {
     padding: '1.25rem 1.5rem',
-    borderBottom: '1px solid rgba(0, 0, 0, 0.06)',
+    borderBottom: '1px solid var(--border)',
     backgroundColor: 'var(--surface)',
   },
   panelTitle: {

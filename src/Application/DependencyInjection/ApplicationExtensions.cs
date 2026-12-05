@@ -6,12 +6,13 @@ using Application.Features.Auth.Me;
 using Application.Features.Auth.Register;
 using Application.Features.SettingsUser.GetProfile;
 using Application.Features.Collection;
+using Application.Features.Study;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 
 
-namespace AnkiIntegration;
+namespace Application.DependencyInjection;
 
 public static class ApplicationExtensions
 {
@@ -28,8 +29,13 @@ public static class ApplicationExtensions
         services.AddScoped<GetCurrentUserHandler>();
         services.AddScoped<GetCollectionHandler>();
         services.AddScoped<ImportCollectionHandler>();
+        services.AddScoped<SetMeaningSelectionHandler>();
         services.AddScoped<GetDecksHandler>();
         services.AddScoped<DictionarySettings>();
+        services.AddScoped<GetDueCardsHandler>();
+        services.AddScoped<ReviewCardHandler>();
+        services.AddScoped<SchedulerSettingsHandler>();
+        services.AddScoped<GetReviewHistoryHandler>();
 
    
 

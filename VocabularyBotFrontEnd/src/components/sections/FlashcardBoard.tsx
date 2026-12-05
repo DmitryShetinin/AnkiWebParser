@@ -1,5 +1,5 @@
 // src/components/FlashcardBoard.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { styles } from '../../components/sections/styles/FlashcardBoard.styles.ts';
 import { CardStyle, getFlashcardTheme } from '../flashcardTheme.ts';
 
@@ -19,13 +19,17 @@ export interface Flashcard {
 interface FlashcardBoardProps {
   cards: Flashcard[];
   cardStyle: CardStyle;
-  onCardReviewed?: (cardId: string, rating: 'again' | 'bad' | 'good') => void;
+  onAddWords?: () => void;
+  onCardReviewed?: (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy', reviewDurationMs: number) => Promise<void>;
 }
 
-const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCardReviewed }) => {
+const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onAddWords, onCardReviewed }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const reviewStartedAt = useRef(Date.now());
 
   const currentCard = cards[currentIndex];
   const theme = getFlashcardTheme(cardStyle);
@@ -58,14 +62,32 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
     setCurrentIndex(0);
     setIsFlipped(false);
     setIsCompleted(false);
+    setReviewError('');
   }, [cards]);
 
-  const handleFlip = () => {
-    if (!isFlipped) setIsFlipped(true);
-  };
+  useEffect(() => {
+    reviewStartedAt.current = Date.now();
+  }, [currentCard?.id]);
 
-  const handleRating = (rating: 'again' | 'bad' | 'good') => {
-    onCardReviewed?.(currentCard.id, rating);
+  const handleFlip = useCallback(() => {
+    if (!isFlipped) setIsFlipped(true);
+  }, [isFlipped]);
+
+  const handleRating = useCallback(async (rating: 'again' | 'hard' | 'good' | 'easy') => {
+    if (!currentCard || isSavingReview) return;
+    setReviewError('');
+    if (onCardReviewed) {
+      setIsSavingReview(true);
+      try {
+        await onCardReviewed(currentCard.id, rating, Date.now() - reviewStartedAt.current);
+      } catch (error) {
+        console.error('Не удалось сохранить повторение:', error);
+        setReviewError('Не удалось сохранить ответ. Попробуй ещё раз.');
+      } finally {
+        setIsSavingReview(false);
+      }
+      return;
+    }
 
     if (currentIndex < cards.length - 1) {
       setCurrentIndex(currentIndex + 1);
@@ -73,7 +95,7 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
     } else {
       setIsCompleted(true);
     }
-  };
+  }, [cards.length, currentCard, currentIndex, isSavingReview, onCardReviewed]);
 
   const reset = () => {
     setCurrentIndex(0);
@@ -81,11 +103,28 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
     setIsCompleted(false);
   };
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (cards.length === 0 || isCompleted || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes((event.target as HTMLElement)?.tagName)) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        handleFlip();
+      } else if (isFlipped && event.key === '1') handleRating('again');
+      else if (isFlipped && event.key === '2') handleRating('hard');
+      else if (isFlipped && event.key === '3') handleRating('good');
+      else if (isFlipped && event.key === '4') handleRating('easy');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cards.length, currentCard?.id, handleFlip, handleRating, isCompleted, isFlipped]);
+
   if (!cards || cards.length === 0) {
     return (
-      <div style={styles.emptyState}>
-        <div style={styles.emptyIcon}>📭</div>
-        <p style={styles.emptyText}>Нет карточек для изучения.</p>
+      <div className="study-empty-state" style={styles.emptyState}>
+        <div style={styles.emptyIcon}>✦</div>
+        <h1>Пока нечего повторять</h1>
+        <p style={styles.emptyText}>Сейчас нет карточек, срок повторения которых наступил.</p>
+        {onAddWords && <button className="ui-primary-button" onClick={onAddWords}>Найти слово <span>→</span></button>}
       </div>
     );
   }
@@ -107,8 +146,13 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
   const progress = ((currentIndex + (isFlipped ? 0.5 : 0)) / cards.length) * 100;
 
   return (
-    <div style={{ ...styles.container, ...themeVariables }}>
+    <div className="study-board-root" style={{ ...styles.container, ...themeVariables }}>
       {/* Прогресс */}
+      <header className="study-view-header">
+        <div><h1>Обучение</h1><p>Повторяй слова в своём темпе</p></div>
+        <span className="study-view-count">{cards.length} {cards.length === 1 ? 'карточка' : 'карточек'}</span>
+      </header>
+
       <div style={styles.progressContainer}>
         <div style={styles.progressHeader}>
           <span style={styles.progressLabel}>Прогресс</span>
@@ -123,14 +167,9 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
 
       {/* Карточка */}
       <div style={styles.cardWrapper} onClick={handleFlip}>
-        <div
-          style={{
-            ...styles.cardInner,
-            transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-          }}
-        >
+        <div style={styles.cardInner}>
           {/* ЛИЦЕВАЯ СТОРОНА */}
-          <div style={styles.cardFront}>
+          <div style={{ ...styles.cardFront, display: isFlipped ? 'none' : 'flex' }}>
             <div style={styles.frontDecorTop} />
             <div style={styles.frontDecorBottom} />
             <div style={styles.frontContent}>
@@ -152,7 +191,7 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
           </div>
 
           {/* ОБРАТНАЯ СТОРОНА */}
-          <div style={styles.cardBack}>
+          <div style={{ ...styles.cardBack, display: isFlipped ? 'flex' : 'none' }}>
             <div style={styles.backHeader}>
               <div style={styles.backWord}>{currentCard.front}</div>
               {back.partOfSpeech && (
@@ -221,30 +260,44 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onCar
         </div>
       </div>
 
+      {!isFlipped && <button className="study-reveal-button" onClick={handleFlip}>Показать ответ <kbd>Space</kbd></button>}
+
       {/* Кнопки управления */}
       <div style={styles.actionsContainer}>
         <button
           style={styles.btnAgain}
+          disabled={!isFlipped || isSavingReview}
           onClick={() => handleRating('again')}
         >
           <span style={styles.btnIcon}>🔄</span>
-          <span>Again</span>
+          <span>Снова <kbd>1</kbd></span>
         </button>
         <button
           style={styles.btnBad}
-          onClick={() => handleRating('bad')}
+          disabled={!isFlipped || isSavingReview}
+          onClick={() => handleRating('hard')}
         >
           <span style={styles.btnIcon}>⚡</span>
-          <span>Bad</span>
+          <span>Трудно <kbd>2</kbd></span>
         </button>
         <button
           style={styles.btnGood}
+          disabled={!isFlipped || isSavingReview}
           onClick={() => handleRating('good')}
         >
           <span style={styles.btnIcon}>✅</span>
-          <span>Good</span>
+          <span>Знаю <kbd>3</kbd></span>
+        </button>
+        <button
+          style={{ ...styles.btnGood, background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' }}
+          disabled={!isFlipped || isSavingReview}
+          onClick={() => handleRating('easy')}
+        >
+          <span style={styles.btnIcon}>🚀</span>
+          <span>Легко <kbd>4</kbd></span>
         </button>
       </div>
+      {reviewError && <p role="alert" style={{ color: '#ef4444', textAlign: 'center' }}>{reviewError}</p>}
     </div>
   );
 };

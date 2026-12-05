@@ -22,6 +22,9 @@ public class AppDbContext : DbContext
   public DbSet<SavedCard> SavedCards => Set<SavedCard>();
   public DbSet<Deck> Decks => Set<Deck>();
   public DbSet<DeckCard> DeckCards => Set<DeckCard>();
+  public DbSet<CardProgress> CardProgresses => Set<CardProgress>();
+  public DbSet<CardReviewHistory> CardReviewHistory => Set<CardReviewHistory>();
+  public DbSet<SchedulerSettings> SchedulerSettings => Set<SchedulerSettings>();
  
 public DbSet<User> Users => Set<User>();
 
@@ -35,6 +38,9 @@ public DbSet<User> Users => Set<User>();
     modelBuilder.ApplyConfiguration(new SavedCardConfiguration());
     modelBuilder.ApplyConfiguration(new DeckConfiguration());
     modelBuilder.ApplyConfiguration(new DeckCardConfiguration());
+    modelBuilder.ApplyConfiguration(new CardProgressConfiguration());
+    modelBuilder.ApplyConfiguration(new CardReviewHistoryConfiguration());
+    modelBuilder.ApplyConfiguration(new SchedulerSettingsConfiguration());
     
 
 
