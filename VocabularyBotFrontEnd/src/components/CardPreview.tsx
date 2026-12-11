@@ -113,7 +113,7 @@ const CardPreview: React.FC<CardPreviewProps> = ({ variant }) => {
       style={{
         perspective: '1400px',
         width: '100%',
-        maxWidth: '420px',
+        maxWidth: '300px',
         cursor: 'pointer',
         margin: '0 auto',
       }}
@@ -123,7 +123,9 @@ const CardPreview: React.FC<CardPreviewProps> = ({ variant }) => {
         style={{
           position: 'relative',
           width: '100%',
-          minHeight: '640px',
+          height: '440px',
+          minHeight: '440px',
+          overflow: 'hidden',
           display: 'grid',
           boxShadow: style.boxShadow,
           borderRadius: style.borderRadius,

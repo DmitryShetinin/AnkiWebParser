@@ -14,11 +14,26 @@ export const removeToken = () => {
 };
 
 export const apiClient = axios.create({
-  baseURL: 'http://localhost:5261',
+  baseURL: process.env.REACT_APP_ANKI_API_URL ?? 'http://localhost:5261',
   timeout: 30000,
 });
 
 apiClient.interceptors.request.use((config) => {
+  const token = getToken();
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
+export const authClient = axios.create({
+  baseURL: process.env.REACT_APP_AUTH_API_URL ?? 'http://localhost:5051',
+  timeout: 30000,
+});
+
+authClient.interceptors.request.use((config) => {
   const token = getToken();
 
   if (token) {

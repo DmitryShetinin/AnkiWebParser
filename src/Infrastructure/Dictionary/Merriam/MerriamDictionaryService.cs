@@ -13,7 +13,13 @@ public sealed class MerriamDictionaryService : IMerriamDictionaryService
     private readonly IMerriamDictionaryClient _client;
     private readonly IDictionaryParser _parser;
 
-   // private readonly IMemoryCache _cache;
+    public MerriamDictionaryService(
+        IMerriamDictionaryClient client,
+        IDictionaryParser parser)
+    {
+        _client = client;
+        _parser = parser;
+    }
 
     public async Task<WordEntry> GetWordAsync(
         string word,

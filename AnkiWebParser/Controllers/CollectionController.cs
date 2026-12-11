@@ -20,10 +20,18 @@ public sealed class CollectionController : ControllerBase
     public async Task<ActionResult<object>> Import(
         [FromBody] IReadOnlyList<CollectionCardDto> cards,
         [FromServices] ImportCollectionHandler handler,
+        [FromQuery] Guid? deckId,
         CancellationToken cancellationToken)
     {
-        var importedCount = await handler.HandleAsync(GetUserId(), cards, cancellationToken);
-        return Ok(new { importedCount });
+        try
+        {
+            var importedCount = await handler.HandleAsync(GetUserId(), cards, cancellationToken, deckId);
+            return Ok(new { importedCount });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "The selected deck does not exist." });
+        }
     }
 
     [HttpPut("library/{externalId}/selection")]
@@ -33,8 +41,15 @@ public sealed class CollectionController : ControllerBase
         [FromServices] SetMeaningSelectionHandler handler,
         CancellationToken cancellationToken)
     {
-        var updated = await handler.HandleAsync(GetUserId(), externalId, request.Selected, cancellationToken);
-        return updated ? NoContent() : NotFound();
+        try
+        {
+            var updated = await handler.HandleAsync(GetUserId(), externalId, request.Selected, cancellationToken, request.DeckId);
+            return updated ? NoContent() : NotFound();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "The selected deck does not exist." });
+        }
     }
 
     private Guid GetUserId()
@@ -44,4 +59,4 @@ public sealed class CollectionController : ControllerBase
     }
 }
 
-public sealed record SetMeaningSelectionRequest(bool Selected);
+public sealed record SetMeaningSelectionRequest(bool Selected, Guid? DeckId = null);

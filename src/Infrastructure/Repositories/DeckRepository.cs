@@ -15,6 +15,11 @@ public sealed class DeckRepository(AppDbContext dbContext) : IDeckRepository
             .OrderBy(deck => deck.Name)
             .ToListAsync(cancellationToken);
 
+    public Task<Deck?> GetByIdAsync(Guid userId, Guid deckId, CancellationToken cancellationToken = default) =>
+        dbContext.Decks
+            .Include(deck => deck.Cards)
+            .FirstOrDefaultAsync(deck => deck.UserId == userId && deck.Id == deckId, cancellationToken);
+
     public Task<Deck?> GetByNameAsync(Guid userId, string name, CancellationToken cancellationToken = default) =>
         dbContext.Decks
             .Include(deck => deck.Cards)

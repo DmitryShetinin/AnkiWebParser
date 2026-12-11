@@ -16,8 +16,8 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems, activeMenu, setActiveMenu,
     setActiveMenu(id);
     if (!collapsed && window.matchMedia('(max-width: 680px)').matches) onToggle();
   };
-  const mainItems = menuItems.filter(item => ['home', 'flashcards', 'decks', 'search', 'stats'].includes(item.id));
-  const secondaryItems = menuItems.filter(item => !['home', 'flashcards', 'decks', 'search', 'stats'].includes(item.id));
+  const mainItems = menuItems.filter(item => ['home', 'flashcards', 'decks', 'search', 'add-card', 'stats'].includes(item.id));
+  const secondaryItems = menuItems.filter(item => !['home', 'flashcards', 'decks', 'search', 'add-card', 'stats'].includes(item.id));
 
   return (
     <>

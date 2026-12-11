@@ -26,7 +26,7 @@ export interface Deck {
 }
 
 // ─── Моковые данные ─────────────────────────────────────────────────────────
-const PAGE_SIZE_OPTIONS = [12, 24, 48];
+const PAGE_SIZE_OPTIONS = [6, 12, 24];
 const MEANINGS_PAGE_SIZE = 4;
 
 // ─── Компонент ───────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
   const [activeDeckId, setActiveDeckId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [pageSize, setPageSize] = useState(6);
   const cardsWrapperRef = useRef<HTMLDivElement>(null);
   const [showOnlyMarked, setShowOnlyMarked] = useState(false);
   const [openMeaningGroup, setOpenMeaningGroup] = useState<DeckCard[] | null>(null);
@@ -49,6 +49,11 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
   const [studyCardIds, setStudyCardIds] = useState<Set<string>>(new Set());
   const [pendingMeaningIds, setPendingMeaningIds] = useState<Set<string>>(new Set());
   const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [isCreatingDeck, setIsCreatingDeck] = useState(false);
+  const [newDeckName, setNewDeckName] = useState('');
+  const [newDeckDescription, setNewDeckDescription] = useState('');
+  const [deckCreateError, setDeckCreateError] = useState<string | null>(null);
+  const [isSavingDeck, setIsSavingDeck] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -171,6 +176,33 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
     resetPage();
   };
 
+  const handleCreateDeck = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newDeckName.trim();
+    if (!name || isSavingDeck) return;
+    setIsSavingDeck(true);
+    setDeckCreateError(null);
+    try {
+      const { data: createdDeck } = await apiClient.post<Deck>('/api/decks', {
+        name,
+        description: newDeckDescription.trim() || null,
+      });
+      setDecks(current => [...current, createdDeck].sort((a, b) => a.name.localeCompare(b.name)));
+      setActiveDeckId(createdDeck.id);
+      setNewDeckName('');
+      setNewDeckDescription('');
+      setIsCreatingDeck(false);
+      window.dispatchEvent(new CustomEvent('vocabulary-decks-changed'));
+    } catch (error) {
+      const response = (error as { response?: { status?: number; data?: { message?: string } } }).response;
+      setDeckCreateError(response?.status === 409
+        ? 'Колода с таким названием уже есть.'
+        : response?.data?.message ?? 'Не удалось создать колоду. Проверь подключение и вход в аккаунт.');
+    } finally {
+      setIsSavingDeck(false);
+    }
+  };
+
   // Текущие карточки для отображения
   const paginatedGroups = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -194,7 +226,9 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
     setSelectionError(null);
     setPendingMeaningIds(current => new Set(current).add(externalId));
     try {
-      await apiClient.put(`/api/collection/library/${encodeURIComponent(externalId)}/selection`, { selected });
+      const savedDestinationId = localStorage.getItem('decks.destinationId');
+      const destinationDeckId = decks.some(deck => deck.id === savedDestinationId) ? savedDestinationId : null;
+      await apiClient.put(`/api/collection/library/${encodeURIComponent(externalId)}/selection`, { selected, deckId: destinationDeckId });
       const { data: boardCards } = await apiClient.get<Array<{ externalId: string }>>('/api/collection');
       const selectedIds = new Set(boardCards.map(item => item.externalId));
       setStudyCardIds(selectedIds);
@@ -229,38 +263,35 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
     setMeaningPage(page => Math.min(page, meaningTotalPages));
   }, [meaningTotalPages]);
 
+  if (!activeDeck) return (
+    <section className="decks-overview-page">
+      <header className="decks-overview-header">
+        <div><h1>Мои колоды</h1><p>Выбери колоду, чтобы открыть карточки</p></div>
+        <button type="button" className="decks-create-button" onClick={() => { setIsCreatingDeck(value => !value); setDeckCreateError(null); }}>
+          {isCreatingDeck ? 'Отмена' : '+ Новая колода'}
+        </button>
+      </header>
+      {isCreatingDeck && <form className="decks-create-form" onSubmit={handleCreateDeck}>
+        <label>Название колоды<input autoFocus maxLength={120} required value={newDeckName} onChange={event => setNewDeckName(event.target.value)} placeholder="Например, English B2" /></label>
+        <label>Описание<input maxLength={500} value={newDeckDescription} onChange={event => setNewDeckDescription(event.target.value)} placeholder="Необязательно" /></label>
+        {deckCreateError && <p className="decks-create-error" role="alert">{deckCreateError}</p>}
+        <button type="submit" className="decks-create-submit" disabled={isSavingDeck}>{isSavingDeck ? 'Создаю…' : 'Создать колоду'}</button>
+      </form>}
+      {isLoading && <div className="decks-overview-message">Загружаю колоды…</div>}
+      {loadError && <div className="decks-overview-message">{loadError}</div>}
+      {!isLoading && !loadError && decks.length === 0 && <div className="decks-overview-message">Сохрани первую карточку, чтобы появилась колода.</div>}
+      <div className="decks-overview-grid">
+        {decks.map((deck, index) => <button key={deck.id} className="decks-overview-card" onClick={() => handleDeckClick(deck.id)}>
+          <span className={`decks-overview-icon tone-${index % 4}`}>{index % 2 ? '▤' : '#'}</span>
+          <span className="decks-overview-copy"><strong>{deck.name}</strong><small>{deck.cards.length} карточек</small></span>
+          <span className="decks-overview-badge">{deck.cards.length}</span>
+        </button>)}
+      </div>
+    </section>
+  );
+
   return (
     <div className="deck-manager-root" style={styles.container}>
-      {/* Список колод */}
-      <aside style={styles.sidebar}>
-        <div style={styles.sidebarHeader}>
-          <h2 style={styles.sidebarTitle}>📚 Колоды</h2>
-        </div>
-        <div className="deck-list-scroll" style={styles.deckList}>
-          {decks.map((deck) => (
-            <div
-              key={deck.id}
-              style={{
-                ...styles.deckItem,
-                ...(deck.id === activeDeckId ? styles.deckItemActive : {}),
-              }}
-              onClick={() => handleDeckClick(deck.id)}
-            >
-              <div style={styles.deckItemInfo}>
-                <div style={styles.deckName}>{deck.name}</div>
-                <div style={styles.deckDescription}>{deck.description || ''}</div>
-              </div>
-              <span style={styles.deckCount}>{deck.cards.length}</span>
-            </div>
-          ))}
-          {isLoading && <div style={styles.sidebarMessage}>Загружаю колоды…</div>}
-          {loadError && <div style={styles.sidebarMessage}>{loadError}</div>}
-          {!isLoading && !loadError && decks.length === 0 && (
-            <div style={styles.sidebarMessage}>Колоды появятся после сохранения первой карточки.</div>
-          )}
-        </div>
-      </aside>
-
       {/* Основная область */}
       <main style={styles.main}>
         {!activeDeck ? (
@@ -279,6 +310,7 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
             {/* Заголовок колоды */}
             <div className="deck-header" style={styles.deckHeader}>
               <div>
+                <button type="button" className="deck-back-button" onClick={() => handleDeckClick(activeDeck.id)}>← Вернуться к списку колод</button>
                 <h1 style={styles.deckTitle}>{activeDeck.name}</h1>
                 <p style={styles.deckSubtitle}>{activeDeck.description || ''}</p>
               </div>
@@ -343,20 +375,6 @@ const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true
                         <span style={styles.cardPos}>{card.partOfSpeech || ''}</span>
                       </div>
                       <div className="deck-flashcard-definition" style={styles.cardDefinition}>{card.definition}</div>
-                      {card.examples.length > 0 && (
-                        <div className="deck-flashcard-example" style={styles.cardExample}>{card.examples[0]}</div>
-                      )}
-                      <div className="deck-flashcard-extra" style={styles.cardExtra}>
-                        {card.synonyms.length > 0 && (
-                          <span>Синонимы: {card.synonyms.join(', ')}</span>
-                        )}
-                        {card.antonyms.length > 0 && (
-                          <span>Антонимы: {card.antonyms.join(', ')}</span>
-                        )}
-                        {card.relatedWords.length > 0 && (
-                          <span>Связанные: {card.relatedWords.join(', ')}</span>
-                        )}
-                      </div>
                     </div>;
                   })
                 )}

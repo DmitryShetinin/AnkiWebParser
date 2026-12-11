@@ -1,11 +1,12 @@
 using System.Text;
-using Application.Features.Auth.Login;
+using Application.Abstractions;
 using Application.DependencyInjection;
 using Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using AnkiWebParser.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,7 +35,8 @@ builder.Services.AddCors(options =>
 builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddApplication();
-builder.Services.AddScoped<LoginHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, HttpCurrentUserService>();
 
 builder.Services.AddControllers();
 
@@ -113,6 +115,7 @@ app.UseCors("AllowFrontend"); // обязательно до UseAuthentication
 // ====================================
 
 app.UseAuthentication();
+app.UseMiddleware<EnsureLocalIdentityMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

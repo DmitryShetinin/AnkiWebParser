@@ -12,8 +12,8 @@ export const styles: { [key: string]: CSSProperties } = {
     color: 'var(--text)',
     borderRadius: '15px',
     boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
-    border: '1px solid var(--border)',
-    transition: 'background 0.3s, border-color 0.3s',
+    border: 'none',
+    transition: 'background 0.3s',
     overflow: 'hidden',            // предотвращает двойную прокрутку
   },
   sidebar: {

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
-using Infrastructure.Security;
 using Application.Abstractions;
 
 
@@ -36,8 +35,6 @@ public static class PersistenceExtensions
         });
 
     
-  services.AddScoped<IPasswordHasher, PasswordHasher>();
-  services.AddScoped<IJwtService, JwtService>();
  services.AddScoped<IUnitOfWork, UnitOfWork>();
     return services;
   }

@@ -24,6 +24,14 @@ public sealed class ProfileRepository : IProfileRepository
                 cancellationToken);
     }
 
+    public async Task<Profile?> GetByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Profiles
+            .FirstOrDefaultAsync(profile => profile.UserId == userId, cancellationToken);
+    }
+
     public async Task AddAsync(
         Profile profile,
         CancellationToken cancellationToken = default)
