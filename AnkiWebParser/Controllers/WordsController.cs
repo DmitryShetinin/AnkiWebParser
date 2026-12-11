@@ -1,26 +1,23 @@
+using Application.Features.Words;
 using Core.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [Route("api/words")]
 public sealed class WordsController : ControllerBase
 {
-  private readonly IWordService _wordService;
+    private readonly SearchWordsHandler _searchWordsHandler;
 
+    public WordsController(SearchWordsHandler searchWordsHandler)
+    {
+        _searchWordsHandler = searchWordsHandler;
+    }
 
-  public WordsController(
-      IWordService wordService)
-  {
-    _wordService = wordService;
-  }
-
+    [AllowAnonymous]
     [HttpPost]
     public async Task<ActionResult<IReadOnlyList<Card>>> Search(
         [FromQuery] string word,
-        [FromQuery] int? maxSynonyms,
-        [FromQuery] int? maxAntonyms,
-        [FromQuery] int? maxRelatedWords,
-        [FromQuery] int? maxExamples,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(word))
@@ -28,15 +25,14 @@ public sealed class WordsController : ControllerBase
             return BadRequest("Word is required.");
         }
 
-        var settings = new DictionarySettings
+        try
         {
-            MaxSynonyms = Math.Clamp(maxSynonyms ?? 5, 0, 50),
-            MaxAntonyms = Math.Clamp(maxAntonyms ?? 3, 0, 50),
-            MaxRelatedWords = Math.Clamp(maxRelatedWords ?? 5, 0, 50),
-            MaxExamples = Math.Clamp(maxExamples ?? 2, 0, 20)
-        };
-        var cards = await _wordService.GetCardsAsync(word, settings, cancellationToken);
-
-        return Ok(cards);
+            var cards = await _searchWordsHandler.HandleAsync(word, cancellationToken);
+            return Ok(cards);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
     }
 }

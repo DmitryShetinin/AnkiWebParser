@@ -140,3 +140,5 @@
 /home/hatelove/Desktop/projects/AnkiWebParser/AnkiWebParser/bin/Debug/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 /home/hatelove/Desktop/projects/AnkiWebParser/AnkiWebParser/bin/Debug/net10.0/Microsoft.IdentityModel.Tokens.dll
 /home/hatelove/Desktop/projects/AnkiWebParser/AnkiWebParser/bin/Debug/net10.0/System.IdentityModel.Tokens.Jwt.dll
+/home/hatelove/Desktop/projects/AnkiWebParser/AnkiWebParser/bin/Debug/net10.0/appsettings.Development.local.json
+/home/hatelove/Desktop/projects/AnkiWebParser/AnkiWebParser/bin/Debug/net10.0/FsrsSharp.dll

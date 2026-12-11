@@ -1,15 +1,19 @@
 
 
 using Application.Abstractions;
+using Application.Features.SettingsUser.DictionarySettings;
 
 public sealed class UpdateProfileHandler
 {
     private readonly IProfileRepository _repository;
+    private readonly DictionarySettingsHandler _dictionarySettings;
 
     public UpdateProfileHandler(
-        IProfileRepository repository)
+        IProfileRepository repository,
+        DictionarySettingsHandler dictionarySettings)
     {
         _repository = repository;
+        _dictionarySettings = dictionarySettings;
     }
 
    public async Task<Profile> Handle(
@@ -39,6 +43,8 @@ public sealed class UpdateProfileHandler
      await _repository.UpdateAsync(
             profile,
             cancellationToken);
+
+    _dictionarySettings.RefreshCache(profile.UserId, profile.Dictionary);
 
     return profile;
 }

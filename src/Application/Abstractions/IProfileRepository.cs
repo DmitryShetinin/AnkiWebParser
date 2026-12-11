@@ -15,5 +15,9 @@ public interface IProfileRepository
          Task<Profile?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default);
+
+    Task<Profile?> GetByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
         
 }

@@ -1,12 +1,13 @@
 
 
 using Application.Dictionary.Merriam;
-using Application.Features.Auth.Login;
-using Application.Features.Auth.Me;
-using Application.Features.Auth.Register;
+using Application.Abstractions;
+
 using Application.Features.SettingsUser.GetProfile;
+using Application.Features.SettingsUser.DictionarySettings;
 using Application.Features.Collection;
 using Application.Features.Study;
+using Application.Features.Words;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,17 +22,17 @@ public static class ApplicationExtensions
     {
  
         
-        services.AddScoped<RegisterHandler>();
+        
         services.AddScoped<GetProfileHandler>();
         services.AddScoped<UpdateProfileHandler>();
-        services.AddScoped<LoginHandler>();
-
-        services.AddScoped<GetCurrentUserHandler>();
+        services.AddScoped<DictionarySettingsHandler>();
+        services.AddScoped<IDictionarySettingsProvider, CurrentRequestDictionarySettingsProvider>();
+        services.AddScoped<SearchWordsHandler>();
         services.AddScoped<GetCollectionHandler>();
         services.AddScoped<ImportCollectionHandler>();
         services.AddScoped<SetMeaningSelectionHandler>();
         services.AddScoped<GetDecksHandler>();
-        services.AddScoped<DictionarySettings>();
+        services.AddScoped<CreateDeckHandler>();
         services.AddScoped<GetDueCardsHandler>();
         services.AddScoped<ReviewCardHandler>();
         services.AddScoped<SchedulerSettingsHandler>();

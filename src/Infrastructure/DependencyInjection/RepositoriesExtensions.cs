@@ -10,7 +10,7 @@ public static class RepositoriesExtensions
   public static IServiceCollection AddRepositories(
       this IServiceCollection services)
   {
-    services.AddScoped<IUserRepository, UserRepository>();
+    services.AddScoped<IUserIdentityRepository, UserIdentityRepository>();
     services.AddScoped<IProfileRepository, ProfileRepository>();
     services.AddScoped<ISavedCardRepository, SavedCardRepository>();
     services.AddScoped<IDeckRepository, DeckRepository>();

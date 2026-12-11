@@ -4,7 +4,7 @@ namespace Application.Features.Collection;
 
 public sealed class SetMeaningSelectionHandler(ISavedCardRepository cards, IDeckRepository decks)
 {
-    public async Task<bool> HandleAsync(Guid userId, string externalId, bool selected, CancellationToken cancellationToken)
+    public async Task<bool> HandleAsync(Guid userId, string externalId, bool selected, CancellationToken cancellationToken, Guid? deckId = null)
     {
         var card = await cards.GetByExternalIdAsync(userId, externalId, cancellationToken);
         if (card is null) return false;
@@ -12,7 +12,11 @@ public sealed class SetMeaningSelectionHandler(ISavedCardRepository cards, IDeck
         if (selected)
         {
             const string deckName = "My vocabulary";
-            var deck = await decks.GetByNameAsync(userId, deckName, cancellationToken);
+            var deck = deckId is Guid selectedDeckId
+                ? await decks.GetByIdAsync(userId, selectedDeckId, cancellationToken)
+                : await decks.GetByNameAsync(userId, deckName, cancellationToken);
+            if (deckId is not null && deck is null)
+                throw new KeyNotFoundException("The selected deck does not exist.");
             if (deck is null)
             {
                 deck = Core.Models.Deck.Create(userId, deckName);

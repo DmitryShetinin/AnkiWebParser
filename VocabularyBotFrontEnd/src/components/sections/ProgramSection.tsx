@@ -35,10 +35,6 @@ const ProgramSection: React.FC<ProgramSectionProps> = ({
     const response = await api.post<DictionaryCard[]>('/api/words', null, {
       params: {
         word: searchTerm,
-        maxSynonyms: Number(localStorage.getItem('dictionary.maxSynonyms') ?? 5),
-        maxAntonyms: Number(localStorage.getItem('dictionary.maxAntonyms') ?? 3),
-        maxRelatedWords: Number(localStorage.getItem('dictionary.maxRelatedWords') ?? 5),
-        maxExamples: Number(localStorage.getItem('dictionary.maxExamples') ?? 2),
       },
     });
     const cards = response.data;

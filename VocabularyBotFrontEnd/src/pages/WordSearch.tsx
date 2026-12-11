@@ -16,9 +16,9 @@ import { ApiWordStorage } from '../words/ApiWordStorage.ts';
 import type { DictionaryCard, StoredWord } from '../words/types.ts';
 import DeckManagerSection from '../components/sections/DeckManagerSection.tsx';
 import type { Deck } from '../components/sections/DeckManagerSection.tsx';
-import { CardStyle, getSavedCardStyle } from '../components/flashcardTheme.ts';
 import DashboardSection from '../components/sections/DashboardSection.tsx';
 import StatisticsSection from '../components/sections/StatisticsSection.tsx';
+import ManualCardSection from '../components/sections/ManualCardSection.tsx';
 
 const wordStorage = new LocalWordStorage();
 const apiWordStorage = new ApiWordStorage();
@@ -68,7 +68,6 @@ function WordSearch() {
   const [requestedDeckId, setRequestedDeckId] = useState<string | null>(null);
   const [activeMenu, setActiveMenu] = useState<string>('home');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches);
-  const [cardStyle, setCardStyle] = useState<CardStyle>(getSavedCardStyle);
 
   const refreshDueCards = useCallback(async () => {
     if (!isAuthenticated) {
@@ -155,11 +154,13 @@ function WordSearch() {
 
   const addCardsToCollection = async (cards: DictionaryCard[]) => {
     if (isAuthenticated) {
+      const savedDestinationId = localStorage.getItem('decks.destinationId');
+      const destinationDeckId = decks.some(deck => deck.id === savedDestinationId) ? savedDestinationId ?? undefined : undefined;
       const importedCount = await apiWordStorage.addMany(cards.map((card) => ({
         ...card,
         id: card.externalId,
         addedAt: new Date().toISOString(),
-      })));
+      })), destinationDeckId);
       const studyCards = await apiWordStorage.getAll();
       setCollection(studyCards);
       await refreshDueCards();
@@ -244,7 +245,7 @@ function WordSearch() {
       id: 'flashcards',
       title: 'Обучение',
       emoji: '◉',
-      component: <FlashcardBoard cards={flashcards} cardStyle={cardStyle} onAddWords={() => setActiveMenu('search')} onCardReviewed={isAuthenticated ? reviewFlashcard : undefined} />,
+      component: <FlashcardBoard cards={flashcards} onAddWords={() => setActiveMenu('search')} onCardReviewed={isAuthenticated ? reviewFlashcard : undefined} />,
     },
     {
       id: 'decks',
@@ -267,17 +268,12 @@ function WordSearch() {
       ),
       badge: notifications.length > 0 ? notifications.length : undefined,
     },
+    { id: 'add-card', title: 'Добавить карточку', emoji: '＋', component: <ManualCardSection onSave={async card => addCardsToCollection([card])} /> },
     {
       id: 'stats',
       title: 'Статистика',
       emoji: '▥',
       component: <StatisticsSection cards={collection} deckCount={isAuthenticated ? decks.length : null} />,
-    },
-    {
-      id: 'instructions',
-      title: 'Инструкция',
-      emoji: '📖',
-      component: <InstructionSection />,
     },
 
     // 👇 НОВЫЙ ПУНКТ МЕНЮ — КАРТОЧКИ
@@ -289,17 +285,13 @@ function WordSearch() {
       emoji: '⚙',
       component: (
         <SettingsSection
-          onCardStyleChange={setCardStyle}
+          decks={decks}
+          api={apiClient}
+          isAuthenticated={isAuthenticated}
         />
       ),
     },
 
-    {
-      id: 'about',
-      title: 'О нас',
-      emoji: 'ℹ️',
-      component: <AboutSection />,
-    },
 
     ...(!isAuthenticated ? [{
       id: 'auth',

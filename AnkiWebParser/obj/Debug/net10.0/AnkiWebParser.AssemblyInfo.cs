@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("anki-web-parser-8b668623-7ba8-4cc5-857b-0da2bf6cfa19")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("AnkiWebParser")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a4cc2bf4da6b826ad22f83cd18d681a7e2ffafad")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cc719b68a9d5e0d4e953c2de8fe216f904229bb3")]
 [assembly: System.Reflection.AssemblyProductAttribute("AnkiWebParser")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AnkiWebParser")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

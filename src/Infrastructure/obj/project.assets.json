@@ -11,6 +11,19 @@
           "lib/net10.0/BCrypt-Net-Next.dll": {}
         }
       },
+      "Fsrs.Sharp/2.0.0": {
+        "type": "package",
+        "compile": {
+          "lib/net8.0/FsrsSharp.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net8.0/FsrsSharp.dll": {
+            "related": ".xml"
+          }
+        }
+      },
       "Microsoft.AspNetCore.Authentication.JwtBearer/10.0.11": {
         "type": "package",
         "dependencies": {
@@ -924,6 +937,7 @@
         "framework": ".NETCoreApp,Version=v10.0",
         "dependencies": {
           "Core": "1.0.0",
+          "Microsoft.Extensions.Caching.Memory": "10.0.11",
           "Microsoft.Extensions.Hosting": "10.0.11"
         },
         "compile": {
@@ -969,6 +983,21 @@
         "lib/netstandard2.1/BCrypt-Net-Next.dll",
         "lib/netstandard2.1/BCrypt.Net-Next.xml",
         "readme.md"
+      ]
+    },
+    "Fsrs.Sharp/2.0.0": {
+      "sha512": "FrJF8Lx8uXRJSptnik1fPYDUUX4SbaF0RDcKCb2JSTIj6hn7Aj5Es5D3EH4sbCpMJJuw3FSoup9hnP59VFGgfg==",
+      "type": "package",
+      "path": "fsrs.sharp/2.0.0",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "LICENSE",
+        "README.md",
+        "fsrs.sharp.2.0.0.nupkg.sha512",
+        "fsrs.sharp.nuspec",
+        "lib/net8.0/FsrsSharp.dll",
+        "lib/net8.0/FsrsSharp.xml"
       ]
     },
     "Microsoft.AspNetCore.Authentication.JwtBearer/10.0.11": {
@@ -2299,6 +2328,7 @@
     "net10.0": [
       "Application >= 1.0.0",
       "BCrypt.Net-Next >= 4.2.0",
+      "Fsrs.Sharp >= 2.0.0",
       "Microsoft.AspNetCore.Authentication.JwtBearer >= 10.0.11",
       "Microsoft.EntityFrameworkCore >= 10.0.11",
       "Microsoft.Extensions.Caching.Abstractions >= 10.0.11",
@@ -2351,7 +2381,7 @@
         "auditLevel": "low",
         "auditMode": "all"
       },
-      "SdkAnalysisLevel": "10.0.300"
+      "SdkAnalysisLevel": "10.0.400"
     },
     "frameworks": {
       "net10.0": {
@@ -2361,6 +2391,10 @@
           "BCrypt.Net-Next": {
             "target": "Package",
             "version": "[4.2.0, )"
+          },
+          "Fsrs.Sharp": {
+            "target": "Package",
+            "version": "[2.0.0, )"
           },
           "Microsoft.AspNetCore.Authentication.JwtBearer": {
             "target": "Package",
@@ -2411,7 +2445,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/home/hatelove/.dotnet/sdk/10.0.301/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "/home/hatelove/.local/share/dotnetup/dotnet/sdk/10.0.404/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.CSharp": "(,4.7.32767]",
           "Microsoft.VisualBasic": "(,10.4.32767]",

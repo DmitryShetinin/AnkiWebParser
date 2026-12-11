@@ -1,7 +1,5 @@
-// src/components/FlashcardBoard.tsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { styles } from '../../components/sections/styles/FlashcardBoard.styles.ts';
-import { CardStyle, getFlashcardTheme } from '../flashcardTheme.ts';
+import './FlashcardBoard.css';
 
 export interface Flashcard {
   id: string;
@@ -16,47 +14,31 @@ export interface Flashcard {
   };
 }
 
+type StudyMode = 'active' | 'passive';
+type StudyRating = 'again' | 'hard' | 'good' | 'easy';
+
 interface FlashcardBoardProps {
   cards: Flashcard[];
-  cardStyle: CardStyle;
   onAddWords?: () => void;
-  onCardReviewed?: (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy', reviewDurationMs: number) => Promise<void>;
+  onCardReviewed?: (cardId: string, rating: StudyRating, reviewDurationMs: number) => Promise<void>;
 }
 
-const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onAddWords, onCardReviewed }) => {
+const modeStorageKey = 'study.mode';
+
+const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, onAddWords, onCardReviewed }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
+  const [studyMode, setStudyMode] = useState<StudyMode>(() =>
+    localStorage.getItem(modeStorageKey) === 'active' ? 'active' : 'passive'
+  );
   const reviewStartedAt = useRef(Date.now());
 
   const currentCard = cards[currentIndex];
-  const theme = getFlashcardTheme(cardStyle);
-  const themeVariables = {
-    '--card-background': theme.background,
-    '--card-text': theme.textColor,
-    '--card-meaning': theme.meaningColor,
-    '--card-accent': theme.accentColor,
-    '--card-secondary': theme.secondaryAccent,
-    '--card-border': theme.border,
-    '--card-shadow': theme.boxShadow,
-    '--card-radius': theme.borderRadius,
-    '--card-decor-top': theme.decorTop,
-    '--card-decor-bottom': theme.decorBottom,
-    '--card-badge-background': theme.badgeBg,
-    '--card-badge-border': theme.badgeBorder,
-    '--card-badge-color': theme.badgeColor,
-    '--card-syn-background': theme.chipSynBg,
-    '--card-syn-border': theme.chipSynBorder,
-    '--card-syn-color': theme.chipSynColor,
-    '--card-ant-background': theme.chipAntBg,
-    '--card-ant-border': theme.chipAntBorder,
-    '--card-ant-color': theme.chipAntColor,
-    '--card-rel-background': theme.chipRelBg,
-    '--card-rel-border': theme.chipRelBorder,
-    '--card-rel-color': theme.chipRelColor,
-  } as React.CSSProperties;
+  const back = currentCard?.back;
+  const progress = cards.length > 0 ? ((currentIndex + (isFlipped ? 0.5 : 0)) / cards.length) * 100 : 0;
 
   useEffect(() => {
     setCurrentIndex(0);
@@ -73,7 +55,14 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onAdd
     if (!isFlipped) setIsFlipped(true);
   }, [isFlipped]);
 
-  const handleRating = useCallback(async (rating: 'again' | 'hard' | 'good' | 'easy') => {
+  const handleModeChange = (mode: StudyMode) => {
+    setStudyMode(mode);
+    localStorage.setItem(modeStorageKey, mode);
+    setIsFlipped(false);
+    reviewStartedAt.current = Date.now();
+  };
+
+  const handleRating = useCallback(async (rating: StudyRating) => {
     if (!currentCard || isSavingReview) return;
     setReviewError('');
     if (onCardReviewed) {
@@ -90,7 +79,7 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onAdd
     }
 
     if (currentIndex < cards.length - 1) {
-      setCurrentIndex(currentIndex + 1);
+      setCurrentIndex(index => index + 1);
       setIsFlipped(false);
     } else {
       setIsCompleted(true);
@@ -109,195 +98,115 @@ const FlashcardBoard: React.FC<FlashcardBoardProps> = ({ cards, cardStyle, onAdd
       if (event.code === 'Space') {
         event.preventDefault();
         handleFlip();
-      } else if (isFlipped && event.key === '1') handleRating('again');
-      else if (isFlipped && event.key === '2') handleRating('hard');
-      else if (isFlipped && event.key === '3') handleRating('good');
-      else if (isFlipped && event.key === '4') handleRating('easy');
+      } else if (isFlipped && event.key === '1') void handleRating('again');
+      else if (isFlipped && event.key === '2') void handleRating('hard');
+      else if (isFlipped && event.key === '3') void handleRating('good');
+      else if (isFlipped && event.key === '4') void handleRating('easy');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cards.length, currentCard?.id, handleFlip, handleRating, isCompleted, isFlipped]);
+  }, [cards.length, handleFlip, handleRating, isCompleted, isFlipped]);
 
   if (!cards || cards.length === 0) {
     return (
-      <div className="study-empty-state" style={styles.emptyState}>
-        <div style={styles.emptyIcon}>✦</div>
+      <div className="study-empty-state">
+        <div aria-hidden="true">✦</div>
         <h1>Пока нечего повторять</h1>
-        <p style={styles.emptyText}>Сейчас нет карточек, срок повторения которых наступил.</p>
-        {onAddWords && <button className="ui-primary-button" onClick={onAddWords}>Найти слово <span>→</span></button>}
+        <p>Сейчас нет карточек, срок повторения которых наступил.</p>
+        {onAddWords && <button className="study-primary-button" onClick={onAddWords}>Найти слово <span>→</span></button>}
       </div>
     );
   }
 
   if (isCompleted) {
     return (
-      <div style={{ ...styles.completedContainer, ...themeVariables }}>
-        <div style={styles.completedIcon}>🎉</div>
-        <h2 style={styles.completedTitle}>Поздравляю!</h2>
-        <p style={styles.completedText}>Все карточки пройдены. Отличная работа!</p>
-        <button onClick={reset} style={styles.resetButton}>
-          Начать заново
-        </button>
+      <div className="study-completed-card">
+        <div className="study-completed-icon" aria-hidden="true">🎉</div>
+        <h2>Поздравляю!</h2>
+        <p>Все карточки пройдены. Отличная работа!</p>
+        <button className="study-primary-button" onClick={reset}>Начать заново</button>
       </div>
     );
   }
 
-  const back = currentCard.back;
-  const progress = ((currentIndex + (isFlipped ? 0.5 : 0)) / cards.length) * 100;
-
   return (
-    <div className="study-board-root" style={{ ...styles.container, ...themeVariables }}>
-      {/* Прогресс */}
+    <div className="study-board-root">
       <header className="study-view-header">
-        <div><h1>Обучение</h1><p>Повторяй слова в своём темпе</p></div>
-        <span className="study-view-count">{cards.length} {cards.length === 1 ? 'карточка' : 'карточек'}</span>
+        <div>
+          <h1>Текущая сессия</h1>
+          <p>Вспоминай значение и повторяй в своём темпе</p>
+        </div>
+        <div className="study-header-controls">
+          <div className="study-mode-toggle" role="group" aria-label="Режим обучения">
+            <button type="button" className={studyMode === 'active' ? 'is-selected' : ''} aria-pressed={studyMode === 'active'} onClick={() => handleModeChange('active')}>Активный запас</button>
+            <button type="button" className={studyMode === 'passive' ? 'is-selected' : ''} aria-pressed={studyMode === 'passive'} onClick={() => handleModeChange('passive')}>Пассивный</button>
+          </div>
+          <span className="study-view-count">{cards.length} {cards.length === 1 ? 'карточка' : 'карточек'}</span>
+        </div>
       </header>
 
-      <div style={styles.progressContainer}>
-        <div style={styles.progressHeader}>
-          <span style={styles.progressLabel}>Прогресс</span>
-          <span style={styles.progressText}>
-            {currentIndex + 1} / {cards.length}
-          </span>
+      <main className="study-session-panel">
+        <div className="study-session-topline">
+          <div className="study-session-title"><span aria-hidden="true">◈</span> Карточка {currentIndex + 1}</div>
+          <div className="study-progress-count">{currentIndex + 1} / {cards.length}</div>
         </div>
-        <div style={styles.progressBar}>
-          <div style={{ ...styles.progressFill, width: `${progress}%` }} />
+        <div className="study-progress-track" aria-label={`Прогресс ${currentIndex + 1} из ${cards.length}`}>
+          <div className="study-progress-fill" style={{ width: `${progress}%` }} />
         </div>
-      </div>
 
-      {/* Карточка */}
-      <div style={styles.cardWrapper} onClick={handleFlip}>
-        <div style={styles.cardInner}>
-          {/* ЛИЦЕВАЯ СТОРОНА */}
-          <div style={{ ...styles.cardFront, display: isFlipped ? 'none' : 'flex' }}>
-            <div style={styles.frontDecorTop} />
-            <div style={styles.frontDecorBottom} />
-            <div style={styles.frontContent}>
-              <div style={styles.cardWord}>{currentCard.front}</div>
-
-              {back.partOfSpeech && (
-                <div style={styles.frontPosBadge}>{back.partOfSpeech}</div>
-              )}
-
-              {back.example && (
-                <div
-                  dangerouslySetInnerHTML={{ __html: back.example }}
-                  style={styles.frontExample}
-                />
-              )}
-
-              <div style={styles.flipHint}>👆 Нажми, чтобы перевернуть</div>
+        <section className={`study-question-box${isFlipped ? ' is-answer' : ''}`} onClick={isFlipped ? undefined : handleFlip} aria-label={isFlipped ? 'Ответ карточки' : 'Вопрос карточки'}>
+          <span className="study-question-tag">{isFlipped ? 'Ответ' : 'Вопрос'}</span>
+          {!isFlipped && studyMode === 'active' && back && (
+            <div className="study-prompt study-prompt-meaning">
+              <span className="study-prompt-caption">Meaning</span>
+              <div>{back.meaning}</div>
             </div>
-          </div>
-
-          {/* ОБРАТНАЯ СТОРОНА */}
-          <div style={{ ...styles.cardBack, display: isFlipped ? 'flex' : 'none' }}>
-            <div style={styles.backHeader}>
-              <div style={styles.backWord}>{currentCard.front}</div>
-              {back.partOfSpeech && (
-                <div style={styles.backPosBadge}>{back.partOfSpeech}</div>
-              )}
+          )}
+          {!isFlipped && studyMode === 'passive' && currentCard && back && (
+            <div className="study-prompt study-prompt-passive">
+              <div className="study-prompt-word">{currentCard.front}</div>
+              {back.example && <div className="study-prompt-example" dangerouslySetInnerHTML={{ __html: back.example }} />}
             </div>
-
-            <div style={styles.backScroll}>
-              <div style={styles.block}>
-                <div style={styles.label}>
-                  <span style={styles.labelIcon}>📖</span>
-                  <span>Meaning</span>
-                </div>
-                <div style={styles.meaningText}>{back.meaning}</div>
-              </div>
-
-              {back.synonyms && back.synonyms.length > 0 && (
-                <div style={styles.block}>
-                  <div style={styles.label}>
-                    <span style={styles.labelIcon}>🔄</span>
-                    <span>Synonyms</span>
-                  </div>
-                  <div style={styles.chipContainer}>
-                    {back.synonyms.map((syn) => (
-                      <span key={syn} style={styles.chipSyn}>
-                        {syn}
-                      </span>
-                    ))}
-                  </div>
+          )}
+          {isFlipped && currentCard && back && (
+            <div className="study-answer-content">
+              {studyMode === 'active' && <h2 className="study-answer-word">{currentCard.front}</h2>}
+              {studyMode === 'active' && back.partOfSpeech && <span className="study-answer-pos">{back.partOfSpeech}</span>}
+              {studyMode === 'passive' && (
+                <div className="study-answer-block">
+                  <div className="study-answer-label">📖 Meaning</div>
+                  <div className="study-answer-meaning">{back.meaning}</div>
                 </div>
               )}
-
-              {back.antonyms && back.antonyms.length > 0 && (
-                <div style={styles.block}>
-                  <div style={styles.label}>
-                    <span style={styles.labelIcon}>⚡</span>
-                    <span>Antonyms</span>
-                  </div>
-                  <div style={styles.chipContainer}>
-                    {back.antonyms.map((ant) => (
-                      <span key={ant} style={styles.chipAnt}>
-                        {ant}
-                      </span>
-                    ))}
-                  </div>
+              {studyMode === 'passive' && back.partOfSpeech && (
+                <div className="study-answer-block">
+                  <div className="study-answer-label">Part of speech</div>
+                  <div className="study-answer-meaning">{back.partOfSpeech}</div>
                 </div>
               )}
-
-              {back.relatedWords && back.relatedWords.length > 0 && (
-                <div style={styles.block}>
-                  <div style={styles.label}>
-                    <span style={styles.labelIcon}>🔗</span>
-                    <span>Related Words</span>
-                  </div>
-                  <div style={styles.chipContainer}>
-                    {back.relatedWords.map((rel) => (
-                      <span key={rel} style={styles.chipRel}>
-                        {rel}
-                      </span>
-                    ))}
-                  </div>
+              {studyMode === 'active' && back.example && (
+                <div className="study-answer-block">
+                  <div className="study-answer-label">✎ Example</div>
+                  <div className="study-answer-example" dangerouslySetInnerHTML={{ __html: back.example }} />
                 </div>
               )}
+              {back.synonyms && back.synonyms.length > 0 && <div className="study-answer-block"><div className="study-answer-label">🔄 Synonyms</div><div className="study-answer-chips">{back.synonyms.map(word => <span className="synonym" key={word}>{word}</span>)}</div></div>}
+              {back.antonyms && back.antonyms.length > 0 && <div className="study-answer-block"><div className="study-answer-label">⚡ Antonyms</div><div className="study-answer-chips">{back.antonyms.map(word => <span className="antonym" key={word}>{word}</span>)}</div></div>}
+              {back.relatedWords && back.relatedWords.length > 0 && <div className="study-answer-block"><div className="study-answer-label">🔗 Related words</div><div className="study-answer-chips">{back.relatedWords.map(word => <span className="related" key={word}>{word}</span>)}</div></div>}
             </div>
-          </div>
+          )}
+        </section>
+
+        {!isFlipped && <button className="study-reveal-button" onClick={handleFlip}><span aria-hidden="true">◉</span> Показать ответ <kbd>Space</kbd></button>}
+
+        <div className="study-rating-buttons" aria-label="Оцени ответ">
+          <button type="button" className="study-rate-button rate-again" disabled={!isFlipped || isSavingReview} onClick={() => void handleRating('again')}>Снова <kbd>1</kbd></button>
+          <button type="button" className="study-rate-button rate-hard" disabled={!isFlipped || isSavingReview} onClick={() => void handleRating('hard')}>Трудно <kbd>2</kbd></button>
+          <button type="button" className="study-rate-button rate-good" disabled={!isFlipped || isSavingReview} onClick={() => void handleRating('good')}>Нормально <kbd>3</kbd></button>
+          <button type="button" className="study-rate-button rate-easy" disabled={!isFlipped || isSavingReview} onClick={() => void handleRating('easy')}>Легко <kbd>4</kbd></button>
         </div>
-      </div>
-
-      {!isFlipped && <button className="study-reveal-button" onClick={handleFlip}>Показать ответ <kbd>Space</kbd></button>}
-
-      {/* Кнопки управления */}
-      <div style={styles.actionsContainer}>
-        <button
-          style={styles.btnAgain}
-          disabled={!isFlipped || isSavingReview}
-          onClick={() => handleRating('again')}
-        >
-          <span style={styles.btnIcon}>🔄</span>
-          <span>Снова <kbd>1</kbd></span>
-        </button>
-        <button
-          style={styles.btnBad}
-          disabled={!isFlipped || isSavingReview}
-          onClick={() => handleRating('hard')}
-        >
-          <span style={styles.btnIcon}>⚡</span>
-          <span>Трудно <kbd>2</kbd></span>
-        </button>
-        <button
-          style={styles.btnGood}
-          disabled={!isFlipped || isSavingReview}
-          onClick={() => handleRating('good')}
-        >
-          <span style={styles.btnIcon}>✅</span>
-          <span>Знаю <kbd>3</kbd></span>
-        </button>
-        <button
-          style={{ ...styles.btnGood, background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' }}
-          disabled={!isFlipped || isSavingReview}
-          onClick={() => handleRating('easy')}
-        >
-          <span style={styles.btnIcon}>🚀</span>
-          <span>Легко <kbd>4</kbd></span>
-        </button>
-      </div>
-      {reviewError && <p role="alert" style={{ color: '#ef4444', textAlign: 'center' }}>{reviewError}</p>}
+        {reviewError && <p className="study-review-error" role="alert">{reviewError}</p>}
+      </main>
     </div>
   );
 };

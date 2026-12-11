@@ -26,6 +26,41 @@ services:
       timeout: 5s
       retries: 10
 
+  auth-postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth-local-dev-only
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth_postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  authentication-service:
+    build:
+      context: ./AuthenticationService
+      dockerfile: Dockerfile
+    ports:
+      - "5051:5051"
+    environment:
+      ASPNETCORE_URLS: http://+:5051
+      ConnectionStrings__Authentication: Host=auth-postgres;Port=5432;Database=auth;Username=auth;Password=auth-local-dev-only
+      Jwt__Key: ${JWT_SECRET:?Set JWT_SECRET to a random secret of at least 32 bytes}
+      Jwt__Issuer: VocabularyBot.AuthenticationService
+      Jwt__Audience: VocabularyBot.Api
+      Cors__AllowedOrigins__0: http://localhost:3000
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+
 
 volumes:
   postgres_data:
+  auth_postgres_data:

@@ -1,18 +1,12 @@
-using Core.Models;
 using Core.Models.Collection;
 
 namespace Core.Models.User;
 
+// Local identity row retained only for Anki-owned foreign keys. Credentials and
+// authentication data are owned by AuthenticationService.
 public sealed class User
 {
-    public Guid Id { get; set; }
-    public string Username { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
-    public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-
+    public Guid Id { get; private set; }
     public Profile Profile { get; private set; } = null!;
     public ICollection<SavedCard> SavedCards { get; private set; } = new List<SavedCard>();
     public ICollection<Deck> Decks { get; private set; } = new List<Deck>();
@@ -20,27 +14,16 @@ public sealed class User
     public ICollection<CardReviewHistory> CardReviewHistory { get; private set; } = new List<CardReviewHistory>();
     public SchedulerSettings? SchedulerSettings { get; private set; }
 
-    private User()
+    private User() { }
+
+    public static User CreateIdentity(Guid id)
     {
-    }
+        if (id == Guid.Empty)
+            throw new ArgumentException("User ID cannot be empty", nameof(id));
 
-    public static User Create(
-        string username,
-        string email,
-        string passwordHash)
-    {
-        var user = new User
-        {
-            Id = Guid.NewGuid(),
-            Username = username,
-            Email = email,
-            PasswordHash = passwordHash,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-
-        user.Profile = Profile.Create(user.Id);
-
+        var user = new User { Id = id };
+        user.Profile = Profile.Create(id);
+        user.Profile.User = user;
         return user;
     }
 }
