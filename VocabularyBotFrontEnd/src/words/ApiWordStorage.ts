@@ -7,9 +7,10 @@ export class ApiWordStorage implements WordStorage {
     await this.addMany([word]);
   }
 
-  async addMany(words: StoredWord[]): Promise<void> {
-    if (words.length === 0) return;
-    await apiClient.post('/api/collection/import', words);
+  async addMany(words: StoredWord[]): Promise<number> {
+    if (words.length === 0) return 0;
+    const { data } = await apiClient.post<{ importedCount: number }>('/api/collection/import', words);
+    return data.importedCount;
   }
 
   async getAll(): Promise<StoredWord[]> {

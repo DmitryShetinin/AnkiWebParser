@@ -15,6 +15,7 @@ public sealed class SavedCardConfiguration : IEntityTypeConfiguration<SavedCard>
         builder.Property(card => card.Word).HasMaxLength(200).IsRequired();
         builder.Property(card => card.PartOfSpeech).HasMaxLength(100).IsRequired();
         builder.Property(card => card.Definition).IsRequired();
+        builder.Property(card => card.SelectedForStudy).HasDefaultValue(false).IsRequired();
         builder.Property(card => card.Examples).HasColumnType("text[]");
         builder.Property(card => card.Synonyms).HasColumnType("text[]");
         builder.Property(card => card.Antonyms).HasColumnType("text[]");

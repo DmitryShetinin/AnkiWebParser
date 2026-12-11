@@ -4,35 +4,21 @@ import CardPreview from '../CardPreview.tsx';
 import { CardStyle, getSavedCardStyle } from '../flashcardTheme.ts';
 
 interface SettingsSectionProps {
-  ankiConnected: boolean | null;
-  checkingAnki: boolean;
-  checkAnkiStatus: (showNotification?: boolean) => Promise<void>;
-  saveApiKey: (apiKey: string) => Promise<void>;
   onCardStyleChange: (style: CardStyle) => void;
   fullWidth?: boolean;
 }
 
 const SettingsSection: React.FC<SettingsSectionProps> = ({
-  ankiConnected,
-  checkingAnki,
-  checkAnkiStatus,
-  saveApiKey,
   onCardStyleChange,
   fullWidth = false,
 }) => {
   const [settings, setSettings] = useState({
-    username: 'Dmitry',
-    email: 'dev@example.com',
-    avatar: '',
     synonymsLimit: Number(localStorage.getItem('dictionary.maxSynonyms') ?? 5),
     antonymsLimit: Number(localStorage.getItem('dictionary.maxAntonyms') ?? 3),
     relatedLimit: Number(localStorage.getItem('dictionary.maxRelatedWords') ?? 5),
     examplesLimit: Number(localStorage.getItem('dictionary.maxExamples') ?? 2),
-    deckName: 'Merriam Vocabulary',
-    modelName: 'MerriamWebsterBasic',
     cardStyle: getSavedCardStyle() as CardStyle,
-    theme: 'Dark',
-    apiKey: '',
+    theme: localStorage.getItem('theme') === 'light' ? 'Light' : 'Dark',
   });
 
   const [isSaved, setIsSaved] = useState(false);
@@ -59,47 +45,17 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
   };
 
   return (
-    <div style={styles.container(fullWidth)}>
-      <h2 style={styles.title}>⚙️ Settings</h2>
-
-      {/* Account Section */}
-      <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>Account</h3>
-        <div style={styles.row}>
-          <span style={styles.label}>Username</span>
-          <input
-            type="text"
-            value={settings.username}
-            onChange={(e) => handleChange('username', e.target.value)}
-            style={styles.input}
-          />
-        </div>
-        <div style={styles.row}>
-          <span style={styles.label}>Email</span>
-          <input
-            type="email"
-            value={settings.email}
-            onChange={(e) => handleChange('email', e.target.value)}
-            style={styles.input}
-          />
-        </div>
-        <div style={styles.row}>
-          <span style={styles.label}>Avatar</span>
-          <input
-            type="text"
-            value={settings.avatar}
-            onChange={(e) => handleChange('avatar', e.target.value)}
-            placeholder="URL to avatar image"
-            style={styles.input}
-          />
-        </div>
-      </div>
+    <section className="settings-layout">
+      <header className="page-header settings-heading">
+        <div><h1 className="page-title">Настройки</h1><p className="page-subtitle">Настрой словарь и внешний вид карточек</p></div>
+      </header>
+      <div className="settings-card" style={styles.container(fullWidth)}>
 
       {/* Dictionary Section */}
       <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>Dictionary</h3>
+        <h3 style={styles.sectionTitle}>Словарь</h3>
         <div style={styles.row}>
-          <span style={styles.label}>Synonyms</span>
+          <span style={styles.label}>Синонимы</span>
           <input
             type="number"
             min="0"
@@ -110,7 +66,7 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
           />
         </div>
         <div style={styles.row}>
-          <span style={styles.label}>Antonyms</span>
+          <span style={styles.label}>Антонимы</span>
           <input
             type="number"
             min="0"
@@ -121,7 +77,7 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
           />
         </div>
         <div style={styles.row}>
-          <span style={styles.label}>Related</span>
+          <span style={styles.label}>Связанные слова</span>
           <input
             type="number"
             min="0"
@@ -132,7 +88,7 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
           />
         </div>
         <div style={styles.row}>
-          <span style={styles.label}>Examples</span>
+          <span style={styles.label}>Примеры</span>
           <input
             type="number"
             min="0"
@@ -144,61 +100,24 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
         </div>
       </div>
 
-      {/* Anki Section */}
-      <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>Anki</h3>
-        <div style={styles.row}>
-          <span style={styles.label}>Deck</span>
-          <input
-            type="text"
-            value={settings.deckName}
-            onChange={(e) => handleChange('deckName', e.target.value)}
-            style={styles.input}
-          />
-        </div>
-        <div style={styles.row}>
-          <span style={styles.label}>Model</span>
-          <input
-            type="text"
-            value={settings.modelName}
-            onChange={(e) => handleChange('modelName', e.target.value)}
-            style={styles.input}
-          />
-        </div>
-        <div style={styles.row}>
-          <span style={styles.label}>Status</span>
-          <span style={styles.statusText(ankiConnected ?? false)}>
-            {ankiConnected ? '✅ Connected' : '❌ Not connected'}
-          </span>
-          <button
-            onClick={() => checkAnkiStatus(true)}
-            disabled={checkingAnki}
-            style={styles.checkButton(checkingAnki)}
-          >
-            {checkingAnki ? 'Checking...' : 'Check'}
-          </button>
-        </div>
-      </div>
-
       {/* Appearance Section */}
       <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>Appearance</h3>
+        <h3 style={styles.sectionTitle}>Внешний вид</h3>
 
         <div style={styles.row}>
-          <span style={styles.label}>Theme</span>
+          <span style={styles.label}>Тема</span>
           <select
             value={settings.theme}
             onChange={(e) => handleThemeChange(e.target.value)}
             style={styles.select}
           >
-            <option value="Light">Light</option>
-            <option value="Dark">Dark</option>
-            <option value="System">System</option>
+            <option value="Dark">Тёмная</option>
+            <option value="Light">Светлая</option>
           </select>
         </div>
 
         <div style={styles.row}>
-          <span style={styles.label}>Card style</span>
+          <span style={styles.label}>Стиль карточек</span>
           <select
             value={settings.cardStyle}
             onChange={(e) => {
@@ -222,17 +141,17 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
 
       {/* Save Button */}
       <div style={styles.saveRow}>
-        {isSaved && <span style={styles.savedBadge}>✅ Saved!</span>}
+        {isSaved && <span style={styles.savedBadge}>✅ Сохранено</span>}
         <button
+          className="settings-save-button"
           onClick={handleSave}
           style={styles.saveButton}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2563eb')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#3b82f6')}
         >
-          💾 Save
+          💾 Сохранить
         </button>
       </div>
-    </div>
+      </div>
+    </section>
   );
 };
 

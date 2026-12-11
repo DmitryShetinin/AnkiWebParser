@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { styles } from '../sections/styles/DeckManagerSection.styles.ts';
+import './DeckManagerSection.css';
 import { apiClient } from '../../api/client.ts';
 
 // ─── Типы ─────────────────────────────────────────────────────────────────────
@@ -13,6 +14,8 @@ export interface DeckCard {
   synonyms: string[];
   antonyms: string[];
   relatedWords: string[];
+  addedAt?: string;
+  selectedForStudy?: boolean;
 }
 
 export interface Deck {
@@ -23,36 +26,75 @@ export interface Deck {
 }
 
 // ─── Моковые данные ─────────────────────────────────────────────────────────
-const PAGE_SIZE = 12;
+const PAGE_SIZE_OPTIONS = [12, 24, 48];
+const MEANINGS_PAGE_SIZE = 4;
 
 // ─── Компонент ───────────────────────────────────────────────────────────────
-const DeckManagerSection: React.FC = () => {
+interface DeckManagerSectionProps {
+  isActive?: boolean;
+  openDeckId?: string | null;
+  onDeckOpened?: () => void;
+}
+
+const DeckManagerSection: React.FC<DeckManagerSectionProps> = ({ isActive = true, openDeckId, onDeckOpened }) => {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [activeDeckId, setActiveDeckId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [markedCards, setMarkedCards] = useState<Set<string>>(new Set());
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const cardsWrapperRef = useRef<HTMLDivElement>(null);
   const [showOnlyMarked, setShowOnlyMarked] = useState(false);
+  const [openMeaningGroup, setOpenMeaningGroup] = useState<DeckCard[] | null>(null);
+  const [meaningPage, setMeaningPage] = useState(1);
+  const [studyCardIds, setStudyCardIds] = useState<Set<string>>(new Set());
+  const [pendingMeaningIds, setPendingMeaningIds] = useState<Set<string>>(new Set());
+  const [selectionError, setSelectionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isActive) return;
     let cancelled = false;
+    let requestVersion = 0;
 
-    apiClient.get<Deck[]>('/api/decks')
-      .then(({ data }) => {
-        if (!cancelled) setDecks(data);
-      })
-      .catch((error) => {
-        if (cancelled) return;
+    const loadDecks = async () => {
+      const version = ++requestVersion;
+      try {
+        const { data } = await apiClient.get<Deck[]>('/api/decks');
+        if (cancelled || version !== requestVersion) return;
+        setDecks(data);
+        setLoadError(null);
+      } catch (error) {
+        if (cancelled || version !== requestVersion) return;
         setLoadError(error.response?.status === 401
           ? 'Войдите в аккаунт, чтобы открыть колоды из базы данных.'
           : 'Не удалось загрузить колоды из базы данных. Проверьте подключение к серверу.');
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+      } finally {
+        if (!cancelled && version === requestVersion) setIsLoading(false);
+      }
+    };
 
+    void loadDecks();
+    window.addEventListener('vocabulary-decks-changed', loadDecks);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('vocabulary-decks-changed', loadDecks);
+    };
+  }, [isActive]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient.get<Array<{ externalId: string }>>('/api/collection')
+      .then(({ data }) => {
+        if (!cancelled) setStudyCardIds(new Set(data.map(card => card.externalId)));
+      })
+      .catch(error => {
+        if (!cancelled) {
+          console.error('Could not load cards currently on the study board:', error);
+          setSelectionError('Не удалось загрузить карточки доски для синхронизации отметок.');
+        }
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -62,32 +104,44 @@ const DeckManagerSection: React.FC = () => {
     [activeDeckId, decks]
   );
 
+  useEffect(() => {
+    if (!isActive || !openDeckId || !decks.some(deck => deck.id === openDeckId)) return;
+    setActiveDeckId(openDeckId);
+    setSearchQuery('');
+    setShowOnlyMarked(false);
+    setCurrentPage(1);
+    onDeckOpened?.();
+  }, [decks, isActive, onDeckOpened, openDeckId]);
+
   // Фильтрация карточек
-  const filteredCards = useMemo(() => {
+  const filteredGroups = useMemo(() => {
     if (!activeDeck) return [];
 
+    const grouped = new Map<string, DeckCard[]>();
+    [...activeDeck.cards].sort((a, b) => (a.addedAt ?? '').localeCompare(b.addedAt ?? '')).forEach((card) => {
+      const key = card.word.trim().toLocaleLowerCase();
+      const group = grouped.get(key) ?? [];
+      group.push(card);
+      grouped.set(key, group);
+    });
+
     const query = searchQuery.trim().toLowerCase();
-    let result = activeDeck.cards;
-
-    if (query) {
-      result = result.filter(
-        (card) =>
-          card.word.toLowerCase().includes(query) ||
-          card.definition.toLowerCase().includes(query) ||
-          (card.examples &&
-            card.examples.some((ex) => ex.toLowerCase().includes(query)))
-      );
-    }
-
-    if (showOnlyMarked) {
-      result = result.filter((card) => markedCards.has(card.id));
-    }
-
-    return result;
-  }, [activeDeck, searchQuery, showOnlyMarked, markedCards]);
+    return [...grouped.values()].filter((group) => {
+      const matchesQuery = !query || group.some((card) => card.word.toLowerCase().includes(query)
+        || card.definition.toLowerCase().includes(query)
+        || card.examples?.some((example) => example.toLowerCase().includes(query)));
+      const mainCardId = group[0].externalId ?? group[0].id;
+      const matchesMarked = !showOnlyMarked || studyCardIds.has(mainCardId);
+      return matchesQuery && matchesMarked;
+    });
+  }, [activeDeck, searchQuery, showOnlyMarked, studyCardIds]);
 
   // Пагинация
-  const totalPages = Math.ceil(filteredCards.length / PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(filteredGroups.length / pageSize));
+
+  useEffect(() => {
+    setCurrentPage(page => Math.min(page, totalPages));
+  }, [totalPages]);
 
   // Сброс страницы при изменении фильтров
   const resetPage = useCallback(() => {
@@ -104,58 +158,85 @@ const DeckManagerSection: React.FC = () => {
     resetPage();
   };
 
-  const handleToggleMarked = (cardId: string) => {
-    setMarkedCards((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(cardId)) {
-        newSet.delete(cardId);
-      } else {
-        newSet.add(cardId);
-      }
-      return newSet;
-    });
-  };
-
   const handleDeckClick = (deckId: string) => {
     if (activeDeckId === deckId) {
       setActiveDeckId(null);
       setSearchQuery('');
-      setMarkedCards(new Set());
       setShowOnlyMarked(false);
     } else {
       setActiveDeckId(deckId);
       setSearchQuery('');
-      setMarkedCards(new Set());
       setShowOnlyMarked(false);
     }
     resetPage();
   };
 
   // Текущие карточки для отображения
-  const paginatedCards = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return filteredCards.slice(start, start + PAGE_SIZE);
-  }, [filteredCards, currentPage]);
+  const paginatedGroups = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredGroups.slice(start, start + pageSize);
+  }, [filteredGroups, currentPage, pageSize]);
 
-  // Обработчики пагинации
-  const goToPrevPage = () => {
-    setCurrentPage((prev) => Math.max(1, prev - 1));
-  };
-  const goToNextPage = () => {
-    setCurrentPage((prev) => Math.min(totalPages, prev + 1));
-  };
   const goToPage = (page: number) => {
-    setCurrentPage(page);
+    setCurrentPage(Math.max(1, Math.min(totalPages, page)));
+    cardsWrapperRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const openMeanings = (group: DeckCard[]) => {
+    setMeaningPage(1);
+    setOpenMeaningGroup(group);
+  };
+
+  const setMeaningSelected = async (card: DeckCard, selected: boolean) => {
+    const externalId = card.externalId ?? card.id;
+    if (pendingMeaningIds.has(externalId)) return;
+
+    setSelectionError(null);
+    setPendingMeaningIds(current => new Set(current).add(externalId));
+    try {
+      await apiClient.put(`/api/collection/library/${encodeURIComponent(externalId)}/selection`, { selected });
+      const { data: boardCards } = await apiClient.get<Array<{ externalId: string }>>('/api/collection');
+      const selectedIds = new Set(boardCards.map(item => item.externalId));
+      setStudyCardIds(selectedIds);
+      const updateFromBoard = (item: DeckCard) => ({
+        ...item,
+        selectedForStudy: selectedIds.has(item.externalId ?? item.id),
+      });
+      setOpenMeaningGroup(group => group?.map(updateFromBoard) ?? null);
+      setDecks(current => current.map(deck => ({ ...deck, cards: deck.cards.map(updateFromBoard) })));
+      window.dispatchEvent(new CustomEvent('vocabulary-selection-changed'));
+    } catch (error) {
+      console.error('Could not update meaning selection:', error);
+      const response = (error as { response?: { status?: number; data?: { detail?: string; title?: string } } }).response;
+      const reason = response?.data?.detail ?? response?.data?.title;
+      setSelectionError(response
+        ? `Сервер отклонил выбор (HTTP ${response.status ?? 'ошибка'}).${reason ? ` ${reason}` : ''}`
+        : 'Сервер недоступен. Проверьте, что бэкенд запущен.');
+    } finally {
+      setPendingMeaningIds(current => {
+        const next = new Set(current);
+        next.delete(externalId);
+        return next;
+      });
+    }
+  };
+
+  const otherMeanings = openMeaningGroup?.slice(1) ?? [];
+  const meaningTotalPages = Math.max(1, Math.ceil(otherMeanings.length / MEANINGS_PAGE_SIZE));
+  const paginatedMeanings = otherMeanings.slice((meaningPage - 1) * MEANINGS_PAGE_SIZE, meaningPage * MEANINGS_PAGE_SIZE);
+
+  useEffect(() => {
+    setMeaningPage(page => Math.min(page, meaningTotalPages));
+  }, [meaningTotalPages]);
 
   return (
-    <div style={styles.container}>
+    <div className="deck-manager-root" style={styles.container}>
       {/* Список колод */}
       <aside style={styles.sidebar}>
         <div style={styles.sidebarHeader}>
           <h2 style={styles.sidebarTitle}>📚 Колоды</h2>
         </div>
-        <div style={styles.deckList}>
+        <div className="deck-list-scroll" style={styles.deckList}>
           {decks.map((deck) => (
             <div
               key={deck.id}
@@ -196,12 +277,12 @@ const DeckManagerSection: React.FC = () => {
         ) : (
           <div style={styles.deckContent}>
             {/* Заголовок колоды */}
-            <div style={styles.deckHeader}>
+            <div className="deck-header" style={styles.deckHeader}>
               <div>
                 <h1 style={styles.deckTitle}>{activeDeck.name}</h1>
                 <p style={styles.deckSubtitle}>{activeDeck.description || ''}</p>
               </div>
-              <label style={styles.filterCheckbox}>
+              <label className="filter-checkbox" style={styles.filterCheckbox}>
                 <input
                   type="checkbox"
                   checked={showOnlyMarked}
@@ -232,32 +313,40 @@ const DeckManagerSection: React.FC = () => {
 
             {/* Информация о количестве */}
             <div style={styles.resultsInfo}>
-              Найдено: {filteredCards.length} из {activeDeck.cards.length}
+              Найдено: {filteredGroups.length} слов из {activeDeck.cards.length} значений
             </div>
 
             {/* Обёртка для списка карточек с прокруткой */}
-            <div style={styles.cardsWrapper}>
-              <div style={styles.cardsList}>
-                {paginatedCards.length === 0 ? (
+            <div ref={cardsWrapperRef} className="decks-cards-scroll" style={styles.cardsWrapper}>
+              <div className="deck-cards-list" style={styles.cardsList}>
+                {paginatedGroups.length === 0 ? (
                   <div style={styles.noResults}>Ничего не найдено</div>
                 ) : (
-                  paginatedCards.map((card) => (
-                    <div key={card.id} style={styles.cardItem}>
-                      <div style={styles.cardTop}>
+                  paginatedGroups.map((group) => {
+                    const card = group[0];
+                    return <div key={card.id} role={group.length > 1 ? 'button' : undefined} tabIndex={group.length > 1 ? 0 : undefined}
+                      onClick={() => group.length > 1 && openMeanings(group)}
+                      onKeyDown={(event) => { if (group.length > 1 && (event.key === 'Enter' || event.key === ' ')) openMeanings(group); }}
+                      className={`deck-flashcard${studyCardIds.has(card.externalId ?? card.id) ? ' deck-flashcard-selected' : ''}`}
+                      style={{ ...styles.cardItem, cursor: group.length > 1 ? 'pointer' : 'default' }}>
+                      <span className="deck-flashcard-count" aria-label={`${group.length} значений`}>{group.length}</span>
+                      <div className="deck-flashcard-top" style={styles.cardTop}>
                         <input
                           type="checkbox"
-                          style={styles.cardCheckbox}
-                          checked={markedCards.has(card.id)}
-                          onChange={() => handleToggleMarked(card.id)}
+                          className="deck-flashcard-checkbox"
+                          checked={studyCardIds.has(card.externalId ?? card.id)}
+                          disabled={pendingMeaningIds.has(card.externalId ?? card.id)}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(event) => void setMeaningSelected(card, event.target.checked)}
                         />
                         <span style={styles.cardWord}>{card.word}</span>
                         <span style={styles.cardPos}>{card.partOfSpeech || ''}</span>
                       </div>
-                      <div style={styles.cardDefinition}>{card.definition}</div>
+                      <div className="deck-flashcard-definition" style={styles.cardDefinition}>{card.definition}</div>
                       {card.examples.length > 0 && (
-                        <div style={styles.cardExample}>{card.examples[0]}</div>
+                        <div className="deck-flashcard-example" style={styles.cardExample}>{card.examples[0]}</div>
                       )}
-                      <div style={styles.cardExtra}>
+                      <div className="deck-flashcard-extra" style={styles.cardExtra}>
                         {card.synonyms.length > 0 && (
                           <span>Синонимы: {card.synonyms.join(', ')}</span>
                         )}
@@ -268,46 +357,89 @@ const DeckManagerSection: React.FC = () => {
                           <span>Связанные: {card.relatedWords.join(', ')}</span>
                         )}
                       </div>
-                    </div>
-                  ))
+                    </div>;
+                  })
                 )}
               </div>
             </div>
 
             {/* Пагинация – всегда внизу */}
-            {totalPages > 1 && (
-              <div style={styles.pagination}>
-                <button
-                  style={styles.pageButton}
-                  disabled={currentPage <= 1}
-                  onClick={goToPrevPage}
-                >
-                  ‹
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    style={{
-                      ...styles.pageButton,
-                      ...(page === currentPage ? styles.pageButtonActive : {}),
+            <div style={styles.pagination} aria-label="Страницы колоды">
+                <label className="deck-pagination-size" style={styles.pageSizeControl}>
+                  На странице
+                  <select
+                    value={pageSize}
+                    onChange={event => {
+                      setPageSize(Number(event.target.value));
+                      setCurrentPage(1);
                     }}
-                    onClick={() => goToPage(page)}
+                    style={styles.pageSizeSelect}
+                    aria-label="Количество карточек на странице"
                   >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  style={styles.pageButton}
-                  disabled={currentPage >= totalPages}
-                  onClick={goToNextPage}
-                >
-                  ›
-                </button>
-              </div>
-            )}
+                    {PAGE_SIZE_OPTIONS.map(size => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                </label>
+                <div className="deck-pagination-center">
+                  <button className="deck-page-arrow" disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)} aria-label="Предыдущая страница">‹</button>
+                  <span className="deck-page-indicator" aria-live="polite">{currentPage} <span>/</span> {totalPages}</span>
+                  <button className="deck-page-arrow" disabled={currentPage >= totalPages} onClick={() => goToPage(currentPage + 1)} aria-label="Следующая страница">›</button>
+                </div>
+                <span className="deck-pagination-summary">{filteredGroups.length} карточек</span>
+            </div>
           </div>
         )}
       </main>
+      {openMeaningGroup && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenMeaningGroup(null); }} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(15, 23, 42, 0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+        <section className="meaning-dialog" role="dialog" aria-modal="true" aria-labelledby="meaning-group-title" style={{ width: 'min(720px, 100%)', height: 'min(85vh, 800px)', background: 'var(--surface)', color: 'var(--text)', borderRadius: '16px', padding: '1.5rem', boxShadow: '0 24px 80px rgba(0,0,0,.28)' }}>
+          <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1rem' }}>
+            <h2 id="meaning-group-title" style={{ margin: 0 }}>{openMeaningGroup[0].word}</h2>
+            <button aria-label="Закрыть" onClick={() => setOpenMeaningGroup(null)} style={styles.pageButton}>✕</button>
+          </header>
+          <div className="meaning-dialog-content">
+          <article style={{ ...styles.cardItem, marginBottom: '1.25rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+              <strong>Главное значение · {openMeaningGroup[0].partOfSpeech}</strong>
+              <input
+                type="checkbox"
+                aria-label="Добавить основное значение на доску"
+                checked={studyCardIds.has(openMeaningGroup[0].externalId ?? openMeaningGroup[0].id)}
+                disabled={pendingMeaningIds.has(openMeaningGroup[0].externalId ?? openMeaningGroup[0].id)}
+                onChange={event => void setMeaningSelected(openMeaningGroup[0], event.target.checked)}
+              />
+            </label>
+            <div>{openMeaningGroup[0].definition}</div>
+          </article>
+          <div className="meaning-section-heading">
+            <div>
+              <h3 id="other-meanings-title">Другие значения</h3>
+              <p>{otherMeanings.length} дополнительных значений</p>
+            </div>
+            {otherMeanings.length > 0 && <span>{meaningPage} / {meaningTotalPages}</span>}
+          </div>
+          {selectionError && <p role="alert" style={{ color: 'var(--danger, #b42318)' }}>{selectionError}</p>}
+          {otherMeanings.length === 0 ? (
+            <div className="meaning-empty">У этого слова пока нет других значений.</div>
+          ) : (
+            <div className="meaning-cards-grid">{paginatedMeanings.map((card, index) => {
+              const meaningNumber = (meaningPage - 1) * MEANINGS_PAGE_SIZE + index + 2;
+              return <article key={card.id} className="meaning-card">
+                <label className="meaning-card-label">
+                  <span><span className="meaning-card-number">{String(meaningNumber).padStart(2, '0')}</span><strong>{card.partOfSpeech || `Значение ${meaningNumber}`}</strong></span>
+                  <input type="checkbox" aria-label={`Добавить значение ${meaningNumber} на доску`} checked={studyCardIds.has(card.externalId ?? card.id)} disabled={pendingMeaningIds.has(card.externalId ?? card.id)} onChange={event => void setMeaningSelected(card, event.target.checked)} />
+                </label>
+                <div className="meaning-card-definition">{card.definition}</div>
+                {card.examples[0] && <div className="meaning-card-example">{card.examples[0]}</div>}
+              </article>;
+            })}</div>
+          )}
+          </div>
+          {otherMeanings.length > 0 && <nav className="meaning-pagination" aria-label="Страницы других значений">
+            <button type="button" disabled={meaningPage <= 1} onClick={() => setMeaningPage(page => Math.max(1, page - 1))}>Назад</button>
+            <span>Страница {meaningPage} из {meaningTotalPages}</span>
+            <button type="button" disabled={meaningPage >= meaningTotalPages} onClick={() => setMeaningPage(page => Math.min(meaningTotalPages, page + 1))}>Далее</button>
+          </nav>}
+        </section>
+      </div>}
     </div>
   );
 };

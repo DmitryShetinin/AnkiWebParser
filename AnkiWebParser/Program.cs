@@ -1,5 +1,6 @@
 using System.Text;
-using AnkiIntegration;
+using Application.Features.Auth.Login;
+using Application.DependencyInjection;
 using Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,7 @@ builder.Services.AddCors(options =>
 builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddApplication();
+builder.Services.AddScoped<LoginHandler>();
 
 builder.Services.AddControllers();
 
@@ -99,10 +101,6 @@ if (app.Environment.IsDevelopment())
     var dbContext = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.AppDbContext>();
     await dbContext.Database.MigrateAsync();
 }
-
-await app.Services
-    .GetRequiredService<IAnkiModelInitializer>()
-    .InitializeAsync();
 
 if (app.Environment.IsDevelopment())
 {

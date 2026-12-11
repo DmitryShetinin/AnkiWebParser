@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import Sidebar from '../components/Sidebar.tsx';
 import ProgramSection from '../components/sections/ProgramSection.tsx';
@@ -9,17 +9,28 @@ import InstructionSection from '../components/sections/InstructionSection.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 
 import FlashcardBoard from '../components/sections/FlashcardBoard.tsx';
-import { Flashcard } from '../components/sections/FlashcardBoard.tsx';
+import type { Flashcard } from '../components/sections/FlashcardBoard.tsx';
 import { apiClient } from '../api/client.ts';
 import { LocalWordStorage } from '../words/LocalWordStorage.ts';
 import { ApiWordStorage } from '../words/ApiWordStorage.ts';
-import { DictionaryCard, StoredWord } from '../words/types.ts';
+import type { DictionaryCard, StoredWord } from '../words/types.ts';
 import DeckManagerSection from '../components/sections/DeckManagerSection.tsx';
+import type { Deck } from '../components/sections/DeckManagerSection.tsx';
 import { CardStyle, getSavedCardStyle } from '../components/flashcardTheme.ts';
+import DashboardSection from '../components/sections/DashboardSection.tsx';
+import StatisticsSection from '../components/sections/StatisticsSection.tsx';
 
 const wordStorage = new LocalWordStorage();
 const apiWordStorage = new ApiWordStorage();
-const api = apiClient;
+
+const firstMeaningPerWord = (cards: StoredWord[]): StoredWord[] => {
+  const firstByWord = new Map<string, StoredWord>();
+  cards.forEach((card) => {
+    const key = card.word.trim().toLocaleLowerCase();
+    if (!firstByWord.has(key)) firstByWord.set(key, card);
+  });
+  return [...firstByWord.values()];
+};
 
 export interface Notification {
   id: number;
@@ -30,10 +41,6 @@ export interface Notification {
   details?: string[];
 }
 
-export interface CSSProperties {
-  [key: string]: string | number;
-}
-
 export interface MenuItem {
   id: string;
   title: string;
@@ -42,45 +49,126 @@ export interface MenuItem {
   badge?: number;
 }
 
+interface StudyCardResponse extends DictionaryCard {
+  state: string;
+  step: number | null;
+  stability: number | null;
+  difficulty: number | null;
+  due: string;
+  lastReview: string | null;
+  retrievability: number;
+}
+
 function WordSearch() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [collection, setCollection] = useState<StoredWord[]>([]);
-  const [guestCardsToImport, setGuestCardsToImport] = useState<StoredWord[]>([]);
-  const [ankiConnected, setAnkiConnected] = useState<boolean | null>(null);
-  const [checkingAnki, setCheckingAnki] = useState(false);
-  const [activeMenu, setActiveMenu] = useState<string>('program');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dueCards, setDueCards] = useState<StoredWord[]>([]);
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const [requestedDeckId, setRequestedDeckId] = useState<string | null>(null);
+  const [activeMenu, setActiveMenu] = useState<string>('home');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches);
   const [cardStyle, setCardStyle] = useState<CardStyle>(getSavedCardStyle);
+
+  const refreshDueCards = useCallback(async () => {
+    if (!isAuthenticated) {
+      setDueCards([]);
+      return;
+    }
+    const { data } = await apiClient.get<StudyCardResponse[]>('/api/study/due');
+    setDueCards(data.map(({ externalId, ...card }) => ({
+      ...card,
+      externalId,
+      id: externalId,
+      addedAt: '',
+    })));
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setDecks([]);
+      return;
+    }
+    let cancelled = false;
+    const loadDecks = () => {
+      void apiClient.get<Deck[]>('/api/decks')
+        .then(({ data }) => { if (!cancelled) setDecks(data); })
+        .catch((error) => console.error('Не удалось загрузить колоды:', error));
+    };
+    loadDecks();
+    window.addEventListener('vocabulary-decks-changed', loadDecks);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('vocabulary-decks-changed', loadDecks);
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     const loadCollection = async () => {
       if (!isAuthenticated) {
-        setGuestCardsToImport([]);
-        setCollection(await wordStorage.getAll());
+        setCollection(firstMeaningPerWord(await wordStorage.getAll()));
         return;
       }
 
-      const [cloudCards, guestCards] = await Promise.all([
-        apiWordStorage.getAll(),
-        wordStorage.getAll(),
-      ]);
-
-      setCollection(cloudCards);
-      setGuestCardsToImport(guestCards);
+      setCollection(await apiWordStorage.getAll());
     };
 
     void loadCollection();
   }, [isAuthenticated]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const refreshStudyCollection = () => {
+      void apiWordStorage.getAll()
+        .then(setCollection)
+        .catch((error) => console.error('Не удалось обновить карточки для изучения:', error));
+    };
+
+    window.addEventListener('vocabulary-selection-changed', refreshStudyCollection);
+    return () => window.removeEventListener('vocabulary-selection-changed', refreshStudyCollection);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setDueCards([]);
+      return;
+    }
+    const reloadDueCards = () => {
+      void refreshDueCards().catch(error => console.error('Не удалось загрузить очередь повторения:', error));
+    };
+    reloadDueCards();
+    window.addEventListener('vocabulary-selection-changed', reloadDueCards);
+    return () => window.removeEventListener('vocabulary-selection-changed', reloadDueCards);
+  }, [isAuthenticated, refreshDueCards]);
+
+  useEffect(() => {
     if (isAuthenticated && activeMenu === 'auth') {
-      setActiveMenu('program');
+      setActiveMenu('home');
     }
   }, [activeMenu, isAuthenticated]);
 
   const addCardsToCollection = async (cards: DictionaryCard[]) => {
-    const existingIds = new Set(collection.map((card) => card.externalId));
+    if (isAuthenticated) {
+      const importedCount = await apiWordStorage.addMany(cards.map((card) => ({
+        ...card,
+        id: card.externalId,
+        addedAt: new Date().toISOString(),
+      })));
+      const studyCards = await apiWordStorage.getAll();
+      setCollection(studyCards);
+      await refreshDueCards();
+      window.dispatchEvent(new CustomEvent('vocabulary-decks-changed'));
+      return importedCount;
+    }
+
+    const storedBeforeImport = await wordStorage.getAll();
+    const existingIds = new Set(storedBeforeImport.map((card) => card.externalId));
     const cardsToAdd = cards
       .filter((card) => !existingIds.has(card.externalId))
       .map((card) => ({
@@ -88,29 +176,13 @@ function WordSearch() {
         id: card.externalId,
         addedAt: new Date().toISOString(),
       }));
-
-    if (isAuthenticated) {
-      await apiWordStorage.addMany(cardsToAdd);
-    } else {
-      await Promise.all(cardsToAdd.map((card) => wordStorage.add(card)));
-    }
-    setCollection((currentCollection) => [...currentCollection, ...cardsToAdd]);
-
+    await Promise.all(cardsToAdd.map((card) => wordStorage.add(card)));
+    const storedCards = await wordStorage.getAll();
+    setCollection(firstMeaningPerWord(storedCards));
     return cardsToAdd.length;
   };
 
-  const importGuestCards = async () => {
-    await apiWordStorage.addMany(guestCardsToImport);
-    setCollection(await apiWordStorage.getAll());
-    setGuestCardsToImport([]);
-    addNotification({
-      word: '',
-      type: 'success',
-      message: '✅ Локальные карточки перенесены в аккаунт.',
-    });
-  };
-
-  const flashcards: Flashcard[] = collection.map((card) => ({
+  const flashcards: Flashcard[] = useMemo(() => (isAuthenticated ? dueCards : collection).map((card) => ({
     id: card.id,
     front: card.word,
     back: {
@@ -121,7 +193,12 @@ function WordSearch() {
       antonyms: card.antonyms,
       relatedWords: card.relatedWords,
     },
-  }));
+  })), [collection, dueCards, isAuthenticated]);
+
+  const reviewFlashcard = async (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy', reviewDurationMs: number) => {
+    await apiClient.post('/api/study/reviews', { externalId: cardId, rating, reviewDurationMs });
+    await refreshDueCards();
+  };
 
   const addNotification = (
     notification: Omit<Notification, 'id' | 'time'>
@@ -143,109 +220,58 @@ function WordSearch() {
     setSidebarCollapsed((prev) => !prev);
   };
 
-  const saveApiKey = async (apiKey: string) => {
-    try {
-      await api.post(
-        `/api/settings?request=${encodeURIComponent(apiKey)}`
-      );
-
-      addNotification({
-        word: '',
-        type: 'success',
-        message: '✅ API ключ установлен',
-      });
-    } catch (error) {
-      console.error('Failed to save API key:', error);
-
-      addNotification({
-        word: '',
-        type: 'error',
-        message: '❌ API ключ не установился',
-      });
-    }
-  };
-
-  const checkAnkiStatus = async (
-    showNotification: boolean = true
-  ) => {
-    setCheckingAnki(true);
-
-    try {
-      const response = await api.get('/api/status');
-
-      const isConnected = response.status === 200;
-
-      setAnkiConnected(isConnected);
-
-      if (!showNotification) {
-        return;
-      }
-
-      if (isConnected) {
-        addNotification({
-          word: '',
-          type: 'success',
-          message: `✅ Anki подключен (колод: ${response.data.decks?.length || 0
-            })`,
-        });
-      } else {
-        addNotification({
-          word: '',
-          type: 'error',
-          message:
-            '❌ Anki не подключен. Запустите Anki с плагином AnkiConnect',
-        });
-      }
-    } catch (error) {
-      console.error('Error checking Anki status:', error);
-
-      setAnkiConnected(false);
-
-      if (showNotification) {
-        addNotification({
-          word: '',
-          type: 'error',
-          message: '❌ Не удалось подключиться к серверу',
-        });
-      }
-    } finally {
-      setCheckingAnki(false);
-    }
+  const openDeck = (deckId: string) => {
+    setRequestedDeckId(deckId);
+    setActiveMenu('decks');
   };
 
   const menuItems: MenuItem[] = [
     {
-      id: 'program',
-      title: 'Программа',
-      emoji: '🎴',
+      id: 'home',
+      title: 'Главная',
+      emoji: '⌂',
+      component: <DashboardSection
+        cards={collection}
+        notificationCount={notifications.length}
+        decks={decks}
+        isAuthenticated={isAuthenticated}
+        userName={user?.username}
+        onNavigate={setActiveMenu}
+        onOpenDeck={openDeck}
+      />,
+    },
+    {
+      id: 'flashcards',
+      title: 'Обучение',
+      emoji: '◉',
+      component: <FlashcardBoard cards={flashcards} cardStyle={cardStyle} onAddWords={() => setActiveMenu('search')} onCardReviewed={isAuthenticated ? reviewFlashcard : undefined} />,
+    },
+    {
+      id: 'decks',
+      title: 'Колоды',
+      emoji: '▱',
+      component: null,
+    },
+    {
+      id: 'search',
+      title: 'Поиск слов',
+      emoji: '⌕',
       component: (
         <ProgramSection
           notifications={notifications}
-          ankiConnected={ankiConnected}
-          checkingAnki={checkingAnki}
-          checkAnkiStatus={checkAnkiStatus}
           addNotification={addNotification}
           clearNotifications={clearNotifications}
           api={apiClient}
           onAddCards={addCardsToCollection}
         />
       ),
-      badge:
-        notifications.length > 0
-          ? notifications.length
-          : undefined,
+      badge: notifications.length > 0 ? notifications.length : undefined,
     },
     {
-      id: 'flashcards',
-      title: 'Карточки',
-      emoji: '🃏',
-      component: <FlashcardBoard cards={flashcards} cardStyle={cardStyle} />,
-    },
-    {
-    id: 'decks',
-    title: 'Колоды',
-    emoji: '📚',
-    component: <DeckManagerSection />,
+      id: 'stats',
+      title: 'Статистика',
+      emoji: '▥',
+      component: <StatisticsSection cards={collection} deckCount={isAuthenticated ? decks.length : null} />,
     },
     {
       id: 'instructions',
@@ -260,13 +286,9 @@ function WordSearch() {
     {
       id: 'settings',
       title: 'Настройки',
-      emoji: '⚙️',
+      emoji: '⚙',
       component: (
         <SettingsSection
-          ankiConnected={ankiConnected}
-          checkingAnki={checkingAnki}
-          checkAnkiStatus={checkAnkiStatus}
-          saveApiKey={saveApiKey}
           onCardStyleChange={setCardStyle}
         />
       ),
@@ -288,134 +310,35 @@ function WordSearch() {
 
   ];
 
-  const styles: { [key: string]: CSSProperties } = {
-    container: {
-      width: '100%',
-      minHeight: '100vh',
-      display: 'flex',
-      backgroundColor: 'var(--bg)',
-      fontFamily:
-        "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-    },
-
-    contentArea: {
-      flex: 1,
-      width: '100%',
-      minWidth: 0,
-      minHeight: '100vh',
-
-      marginLeft: sidebarCollapsed
-        ? '0'
-        : '250px',
-
-      padding: '2rem',
-
-      boxSizing: 'border-box',
-
-      transition: 'margin-left 0.3s ease',
-
-      overflowX: 'hidden',
-      overflowY: 'auto',
-    },
-
-    flashcardContentArea: {
-      height: '100dvh',
-      minHeight: 0,
-      overflowY: 'hidden',
-    },
-
-    contentWrapper: {
-      width: '100%',
-      maxWidth: 'none',
-      margin: '0',
-      paddingLeft: '2rem',
-      boxSizing: 'border-box',
-    },
-
-    flashcardContentWrapper: {
-      height: 'calc(100dvh - 4rem)',
-      minHeight: 0,
-    },
-
-    toggleButton: {
-      position: 'fixed',
-
-      top: '1rem',
-
-      left: sidebarCollapsed
-        ? '1rem'
-        : 'calc(250px + 1rem)',
-
-      width: '40px',
-      height: '40px',
-
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-
-      backgroundColor: 'var(--primary)',
-      color: 'white',
-
-      border: 'none',
-      borderRadius: '0.5rem',
-
-      cursor: 'pointer',
-
-      zIndex: 1000,
-
-      transition: 'left 0.3s ease, background-color 0.2s ease',
-
-      boxShadow:
-        '0 2px 4px rgba(0, 0, 0, 0.1)',
-    },
-  };
-
   const activeComponent = menuItems.find(
     (item) => item.id === activeMenu
   )?.component;
 
   return (
-    <div style={styles.container}>
+    <div className="workspace-shell">
 
       <Sidebar
         menuItems={menuItems}
         activeMenu={activeMenu}
         setActiveMenu={setActiveMenu}
         collapsed={sidebarCollapsed}
+        onToggle={toggleSidebar}
       />
 
-      <main style={{
-        ...styles.contentArea,
-        ...(activeMenu === 'flashcards' ? styles.flashcardContentArea : {}),
-      }}>
-
-        <button
-          onClick={toggleSidebar}
-          style={styles.toggleButton}
-          title={
-            sidebarCollapsed
-              ? 'Показать меню'
-              : 'Скрыть меню'
-          }
-        >
-          {sidebarCollapsed ? '→' : '←'}
+      <main className={`workspace-main${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+        <button className={`workspace-sidebar-toggle${sidebarCollapsed ? ' is-collapsed' : ''}`} onClick={toggleSidebar} title={sidebarCollapsed ? 'Показать меню' : 'Скрыть меню'} aria-label={sidebarCollapsed ? 'Показать меню' : 'Скрыть меню'}>
+          {sidebarCollapsed ? '☰' : '‹'}
         </button>
 
-        <div style={{
-          ...styles.contentWrapper,
-          ...(activeMenu === 'flashcards' ? styles.flashcardContentWrapper : {}),
-        }}>
-          {isAuthenticated && guestCardsToImport.length > 0 && (
-            <div style={{
-              marginBottom: '1rem', padding: '1rem', borderRadius: '0.75rem',
-              backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
-            }}>
-              В локальной коллекции {guestCardsToImport.length} карточек. Импортировать их в аккаунт?
-              <button onClick={importGuestCards} style={{ marginLeft: '1rem' }}>Импортировать</button>
-              <button onClick={() => setGuestCardsToImport([])} style={{ marginLeft: '0.5rem' }}>Позже</button>
-            </div>
-          )}
-          {activeComponent}
+        <div className={`workspace-page${activeMenu === 'decks' || activeMenu === 'flashcards' ? ' is-full-height' : ''}${activeMenu === 'search' ? ' program-page' : ''}${activeMenu === 'settings' ? ' settings-page' : ''}${['instructions', 'about', 'auth'].includes(activeMenu) ? ' utility-page' : ''}`}>
+          <div className="deck-route-slot" hidden={activeMenu !== 'decks'}>
+            <DeckManagerSection
+              isActive={activeMenu === 'decks'}
+              openDeckId={requestedDeckId}
+              onDeckOpened={() => setRequestedDeckId(null)}
+            />
+          </div>
+          {activeMenu !== 'decks' && activeComponent}
         </div>
 
       </main>

@@ -9,7 +9,7 @@ interface HistoryItemProps {
   antonyms?: string[];
   status: 'success' | 'error' | 'warning';
   timestamp: Date;
-  addedToAnki: boolean;
+  saved: boolean;
 }
 
 const HistoryItem: React.FC<HistoryItemProps> = ({
@@ -21,7 +21,7 @@ const HistoryItem: React.FC<HistoryItemProps> = ({
   antonyms,
   status,
   timestamp,
-  addedToAnki,
+  saved,
 }) => {
   const getContainerStyle = () => {
     const base = {
@@ -34,19 +34,19 @@ const HistoryItem: React.FC<HistoryItemProps> = ({
       transition: 'all 0.2s ease',
     };
     if (status === 'error') return { ...base, borderLeftColor: '#ef4444' };
-    if (addedToAnki) return { ...base, borderLeftColor: '#10b981' };
+    if (saved) return { ...base, borderLeftColor: '#10b981' };
     return { ...base, borderLeftColor: 'var(--primary)' };
   };
 
   const getStatusIcon = () => {
     if (status === 'error') return '❌';
-    if (addedToAnki) return '✅';
+    if (saved) return '✅';
     return '🔍';
   };
 
   const getStatusText = () => {
     if (status === 'error') return 'Слово не найдено';
-    if (addedToAnki) return 'Добавлено в Anki';
+    if (saved) return 'Сохранено в коллекцию';
     return 'Найдено';
   };
 
@@ -189,7 +189,7 @@ const HistoryItem: React.FC<HistoryItemProps> = ({
             Статус: <span style={{ fontWeight: '500', color: 'var(--text)' }}>{getStatusText()}</span>
           </span>
           <span style={{ color: 'var(--text-secondary)' }}>
-            {addedToAnki ? '✅ Готово' : '⏳ В процессе'}
+            {saved ? '✅ Готово' : '⏳ В процессе'}
           </span>
         </div>
       </div>

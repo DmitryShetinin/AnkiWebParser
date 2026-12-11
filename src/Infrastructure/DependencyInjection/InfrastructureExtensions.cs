@@ -1,6 +1,7 @@
-using AnkiIntegration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Application.Abstractions;
+using Infrastructure.Study;
 
 namespace Infrastructure.DependencyInjection;
 
@@ -11,8 +12,8 @@ public static class DependencyInjection
       IConfiguration configuration)
   {
     services.AddRepositories()
+            .AddScoped<IFsrsScheduler, FsrsSchedulingService>()
             .AddDictionary(configuration)
-            .AddAnki(configuration)
             .AddPersistence(configuration);
 
 

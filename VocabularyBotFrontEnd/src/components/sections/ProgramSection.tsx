@@ -6,14 +6,10 @@ import { DictionaryCard } from '../../words/types.ts';
 import { 
   styles, 
   getSearchButtonStyle, 
-  getStatusBadgeStyle
 } from './styles/ProgramSection.styles.ts'; 
 
 interface ProgramSectionProps { 
   notifications: Notification[];
-  ankiConnected: boolean | null;
-  checkingAnki: boolean;
-  checkAnkiStatus: (showNotification?: boolean) => Promise<void>;
   addNotification: (notification: Omit<Notification, 'id' | 'time'>) => void;
   clearNotifications: () => void;
   api: any;
@@ -22,9 +18,6 @@ interface ProgramSectionProps {
 
 const ProgramSection: React.FC<ProgramSectionProps> = ({
   notifications,
-  ankiConnected,
-  checkingAnki,
-  checkAnkiStatus,
   addNotification,
   clearNotifications,
   api,
@@ -64,7 +57,7 @@ const ProgramSection: React.FC<ProgramSectionProps> = ({
       word: searchTerm,
       type: 'success',
       message: addedCount > 0
-        ? `✅ В коллекцию добавлено карточек: ${addedCount}.`
+        ? `✅ Сохранено значений: ${addedCount}. Первое значение сразу добавлено в «Карточки» и колоду.`
         : 'ℹ️ Эти карточки уже есть в коллекции.',
     });
     setWord('');
@@ -98,34 +91,18 @@ const ProgramSection: React.FC<ProgramSectionProps> = ({
 };
 
   return (
-    <div style={styles.container}>
+    <div className="program-content" style={styles.container}>
       {/* Шапка */}
       <div style={styles.header}>
         <h1 style={styles.title}>
-          🎴 Vocabulary Bot
+          Добавить слово
         </h1>
-        <p style={styles.subtitle}>Найди слово → Добавь в свою коллекцию</p>
+        <p style={styles.subtitle}>Найди значение — первое сразу попадёт на доску обучения</p>
         
-        {/* Статус Anki */}
-        <div style={styles.statusContainer}>
-          <button
-            onClick={() => checkAnkiStatus(true)}
-            disabled={checkingAnki}
-            style={styles.statusButton}
-          >
-            {checkingAnki ? '🔄 Проверка...' : '🔄 Проверить Anki'}
-          </button>
-          
-          {ankiConnected !== null && (
-            <span style={getStatusBadgeStyle(ankiConnected)}>
-              {ankiConnected ? '✅ Anki подключен' : '❌ Anki отключен'}
-            </span>
-          )}
-        </div>
       </div>
 
       {/* Панель поиска */}
-      <div style={styles.searchPanel}>
+      <div className="program-search-panel" style={styles.searchPanel}>
         <div style={styles.searchContainer}>
           <input
             type="text"
@@ -165,8 +142,8 @@ const ProgramSection: React.FC<ProgramSectionProps> = ({
       </div>
 
       {/* Список уведомлений */}
-      <div style={styles.notificationsPanel}>
-        <div style={styles.panelHeader}>
+      <div className="program-history-panel" style={styles.notificationsPanel}>
+        <div className="program-history-header" style={styles.panelHeader}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={styles.panelTitle}>
               История ({notifications.length})
@@ -183,7 +160,7 @@ const ProgramSection: React.FC<ProgramSectionProps> = ({
         </div>
 
         {/* Прокручиваемая область */}
-        <div style={styles.notificationsList}>
+        <div className="program-history-list" style={styles.notificationsList}>
           {notifications.length === 0 ? (
             <div style={styles.emptyState}>
               <p style={{ fontSize: '1.125rem' }}>Нет уведомлений</p>

@@ -26,9 +26,22 @@ public sealed class CollectionController : ControllerBase
         return Ok(new { importedCount });
     }
 
+    [HttpPut("library/{externalId}/selection")]
+    public async Task<IActionResult> SetMeaningSelection(
+        string externalId,
+        [FromBody] SetMeaningSelectionRequest request,
+        [FromServices] SetMeaningSelectionHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var updated = await handler.HandleAsync(GetUserId(), externalId, request.Selected, cancellationToken);
+        return updated ? NoContent() : NotFound();
+    }
+
     private Guid GetUserId()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(userIdClaim, out var userId) ? userId : throw new UnauthorizedAccessException();
     }
 }
+
+public sealed record SetMeaningSelectionRequest(bool Selected);

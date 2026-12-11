@@ -23,6 +23,101 @@ namespace Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Models.Collection.CardProgress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CardId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("Difficulty")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("Due")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastReview")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("Stability")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Step")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CardId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Due");
+
+                    b.ToTable("CardProgress", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Models.Collection.CardReviewHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CardId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("DifficultyAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DifficultyBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ReviewDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ReviewDurationMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("StabilityAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("StabilityBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("StateAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StateBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardId", "UserId");
+
+                    b.HasIndex("UserId", "CardId", "ReviewDate");
+
+                    b.ToTable("CardReviewHistory", (string)null);
+                });
+
             modelBuilder.Entity("Core.Models.Collection.DeckCard", b =>
                 {
                     b.Property<Guid>("DeckId")
@@ -81,6 +176,11 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<bool>("SelectedForStudy")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.PrimitiveCollection<List<string>>("Synonyms")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -130,6 +230,40 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Decks", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Models.User.SchedulerSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("DesiredRetention")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("EnableFuzzing")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LearningStepsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("MaximumIntervalDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ParametersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("RelearningStepsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("SchedulerSettings", (string)null);
                 });
 
             modelBuilder.Entity("Core.Models.User.User", b =>
@@ -188,6 +322,46 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("Profiles");
                 });
 
+            modelBuilder.Entity("Core.Models.Collection.CardProgress", b =>
+                {
+                    b.HasOne("Core.Models.User.User", "User")
+                        .WithMany("CardProgresses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Core.Models.Collection.SavedCard", "Card")
+                        .WithOne("Progress")
+                        .HasForeignKey("Core.Models.Collection.CardProgress", "CardId", "UserId")
+                        .HasPrincipalKey("Core.Models.Collection.SavedCard", "Id", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Card");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Core.Models.Collection.CardReviewHistory", b =>
+                {
+                    b.HasOne("Core.Models.User.User", "User")
+                        .WithMany("CardReviewHistory")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Core.Models.Collection.SavedCard", "Card")
+                        .WithMany("ReviewHistory")
+                        .HasForeignKey("CardId", "UserId")
+                        .HasPrincipalKey("Id", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Card");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Core.Models.Collection.DeckCard", b =>
                 {
                     b.HasOne("Core.Models.Deck", "Deck")
@@ -225,6 +399,17 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasOne("Core.Models.User.User", "User")
                         .WithMany("Decks")
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Core.Models.User.SchedulerSettings", b =>
+                {
+                    b.HasOne("Core.Models.User.User", "User")
+                        .WithOne("SchedulerSettings")
+                        .HasForeignKey("Core.Models.User.SchedulerSettings", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -317,6 +502,10 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Core.Models.Collection.SavedCard", b =>
                 {
                     b.Navigation("DeckMemberships");
+
+                    b.Navigation("Progress");
+
+                    b.Navigation("ReviewHistory");
                 });
 
             modelBuilder.Entity("Core.Models.Deck", b =>
@@ -326,12 +515,18 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Core.Models.User.User", b =>
                 {
+                    b.Navigation("CardProgresses");
+
+                    b.Navigation("CardReviewHistory");
+
                     b.Navigation("Decks");
 
                     b.Navigation("Profile")
                         .IsRequired();
 
                     b.Navigation("SavedCards");
+
+                    b.Navigation("SchedulerSettings");
                 });
 #pragma warning restore 612, 618
         }

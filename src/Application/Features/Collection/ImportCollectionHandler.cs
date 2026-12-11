@@ -15,8 +15,10 @@ public sealed class ImportCollectionHandler(
             .GroupBy(card => card.ExternalId).Select(group => group.First()).ToList();
         var existingIds = await repository.GetExternalIdsAsync(userId, uniqueCards.Select(card => card.ExternalId), cancellationToken);
         var cardsToAdd = uniqueCards.Where(card => !existingIds.Contains(card.ExternalId))
-            .Select(card => SavedCard.Create(userId, card.ExternalId, card.Word, card.PartOfSpeech, card.Definition,
-                card.Examples, card.Synonyms, card.Antonyms, card.RelatedWords)).ToList();
+            .Select((card, index) => SavedCard.Create(userId, card.ExternalId, card.Word, card.PartOfSpeech, card.Definition,
+                card.Examples, card.Synonyms, card.Antonyms, card.RelatedWords,
+                uniqueCards.Take(index).All(previous => !string.Equals(previous.Word, card.Word, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
 
         if (cardsToAdd.Count == 0) return 0;
 
@@ -28,7 +30,7 @@ public sealed class ImportCollectionHandler(
             await deckRepository.AddAsync(deck, cancellationToken);
         }
 
-        foreach (var card in cardsToAdd)
+        foreach (var card in cardsToAdd.Where(card => card.SelectedForStudy))
             deck.AddCard(card);
 
         await repository.AddRangeAsync(cardsToAdd, cancellationToken);

@@ -10,6 +10,11 @@ public sealed class SavedCardRepository(AppDbContext dbContext) : ISavedCardRepo
     public async Task<IReadOnlyList<SavedCard>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         await dbContext.SavedCards.Where(card => card.UserId == userId).OrderByDescending(card => card.CreatedAt).ToListAsync(cancellationToken);
 
+    public Task<SavedCard?> GetByExternalIdAsync(Guid userId, string externalId, CancellationToken cancellationToken = default) =>
+        dbContext.SavedCards.FirstOrDefaultAsync(card => card.UserId == userId && card.ExternalId == externalId, cancellationToken);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default) => dbContext.SaveChangesAsync(cancellationToken);
+
     public async Task<IReadOnlySet<string>> GetExternalIdsAsync(Guid userId, IEnumerable<string> externalIds, CancellationToken cancellationToken = default)
     {
         var ids = externalIds.Distinct().ToList();

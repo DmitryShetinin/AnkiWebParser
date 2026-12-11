@@ -15,4 +15,6 @@ public sealed record DeckCardDto(
     IReadOnlyList<string> Examples,
     IReadOnlyList<string> Synonyms,
     IReadOnlyList<string> Antonyms,
-    IReadOnlyList<string> RelatedWords);
+    IReadOnlyList<string> RelatedWords,
+    DateTime AddedAt,
+    bool SelectedForStudy);
